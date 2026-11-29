@@ -1,0 +1,676 @@
+{
+  "$defs": {
+    "API": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "api",
+          "default": "api",
+          "title": "Kind",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "method": {
+          "default": "GET",
+          "enum": [
+            "GET",
+            "POST"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "read_only_post": {
+          "default": false,
+          "title": "Read Only Post",
+          "type": "boolean"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "records_path": {
+          "default": "",
+          "title": "Records Path",
+          "type": "string"
+        },
+        "key_fields": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Key Fields",
+          "type": "array"
+        },
+        "version_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version Field"
+        },
+        "delete_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delete Field"
+        },
+        "delete_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "default": true,
+          "title": "Delete Value"
+        },
+        "auth": {
+          "$ref": "#/$defs/Auth"
+        },
+        "pagination": {
+          "$ref": "#/$defs/Pagination"
+        },
+        "incremental": {
+          "$ref": "#/$defs/Incremental"
+        }
+      },
+      "required": [
+        "url",
+        "key_fields"
+      ],
+      "title": "API",
+      "type": "object"
+    },
+    "Auth": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "bearer",
+            "api_key",
+            "basic",
+            "oauth_client"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "secret": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Username"
+        },
+        "key_name": {
+          "default": "X-API-Key",
+          "title": "Key Name",
+          "type": "string"
+        },
+        "placement": {
+          "default": "header",
+          "enum": [
+            "header",
+            "query"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "token_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Token Url"
+        },
+        "client_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Client Id"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scope"
+        }
+      },
+      "title": "Auth",
+      "type": "object"
+    },
+    "Destination": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog": {
+          "title": "Catalog",
+          "type": "string"
+        },
+        "schema": {
+          "title": "Schema",
+          "type": "string"
+        },
+        "table": {
+          "title": "Table",
+          "type": "string"
+        },
+        "ops_schema": {
+          "title": "Ops Schema",
+          "type": "string"
+        },
+        "volume": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Volume"
+        }
+      },
+      "required": [
+        "catalog",
+        "schema",
+        "table",
+        "ops_schema"
+      ],
+      "title": "Destination",
+      "type": "object"
+    },
+    "Incremental": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "snapshot",
+          "enum": [
+            "snapshot",
+            "watermark"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "parameter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameter"
+        },
+        "initial": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial"
+        },
+        "value_type": {
+          "default": "utc_timestamp",
+          "enum": [
+            "integer",
+            "utc_timestamp"
+          ],
+          "title": "Value Type",
+          "type": "string"
+        },
+        "lookback": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Lookback",
+          "type": "integer"
+        }
+      },
+      "title": "Incremental",
+      "type": "object"
+    },
+    "JDBC": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "jdbc",
+          "default": "jdbc",
+          "title": "Kind",
+          "type": "string"
+        },
+        "connection": {
+          "title": "Connection",
+          "type": "string"
+        },
+        "table": {
+          "title": "Table",
+          "type": "string"
+        },
+        "dialect": {
+          "enum": [
+            "postgresql",
+            "mysql",
+            "sqlserver"
+          ],
+          "title": "Dialect",
+          "type": "string"
+        },
+        "key_fields": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Key Fields",
+          "type": "array"
+        },
+        "incremental": {
+          "$ref": "#/$defs/Incremental"
+        },
+        "fetch_size": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Fetch Size",
+          "type": "integer"
+        },
+        "delete_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delete Field"
+        },
+        "delete_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "default": true,
+          "title": "Delete Value"
+        }
+      },
+      "required": [
+        "connection",
+        "table",
+        "dialect",
+        "key_fields"
+      ],
+      "title": "JDBC",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_pages": {
+          "default": 20,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Pages",
+          "type": "integer"
+        },
+        "max_records_per_page": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Records Per Page",
+          "type": "integer"
+        },
+        "max_response_bytes": {
+          "default": 8000000,
+          "maximum": 32000000,
+          "minimum": 1,
+          "title": "Max Response Bytes",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 30,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        },
+        "retries": {
+          "default": 3,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Retries",
+          "type": "integer"
+        },
+        "requests_per_second": {
+          "default": 2,
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Requests Per Second",
+          "type": "number"
+        },
+        "max_retry_delay_seconds": {
+          "default": 60,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Max Retry Delay Seconds",
+          "type": "integer"
+        },
+        "lease_seconds": {
+          "default": 900,
+          "maximum": 3600,
+          "minimum": 120,
+          "title": "Lease Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "Pagination": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "page",
+            "offset",
+            "cursor",
+            "next_url",
+            "link"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "parameter": {
+          "default": "page",
+          "title": "Parameter",
+          "type": "string"
+        },
+        "placement": {
+          "default": "query",
+          "enum": [
+            "query",
+            "body"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "initial": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Initial",
+          "type": "integer"
+        },
+        "size": {
+          "default": 100,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "size_parameter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "limit",
+          "title": "Size Parameter"
+        },
+        "next_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Path"
+        },
+        "has_more_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Has More Path"
+        }
+      },
+      "title": "Pagination",
+      "type": "object"
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "key"
+      ],
+      "title": "SecretRef",
+      "type": "object"
+    },
+    "SharePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sharepoint",
+          "default": "sharepoint",
+          "title": "Kind",
+          "type": "string"
+        },
+        "resource": {
+          "enum": [
+            "library",
+            "list"
+          ],
+          "title": "Resource",
+          "type": "string"
+        },
+        "site_id": {
+          "minLength": 1,
+          "title": "Site Id",
+          "type": "string"
+        },
+        "resource_id": {
+          "minLength": 1,
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "download_files": {
+          "default": false,
+          "title": "Download Files",
+          "type": "boolean"
+        },
+        "download_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Download Hosts",
+          "type": "array"
+        },
+        "auth": {
+          "$ref": "#/$defs/Auth"
+        }
+      },
+      "required": [
+        "resource",
+        "site_id",
+        "resource_id",
+        "auth"
+      ],
+      "title": "SharePoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "dataset_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$",
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "destination": {
+      "$ref": "#/$defs/Destination"
+    },
+    "source": {
+      "discriminator": {
+        "mapping": {
+          "api": "#/$defs/API",
+          "jdbc": "#/$defs/JDBC",
+          "sharepoint": "#/$defs/SharePoint"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/API"
+        },
+        {
+          "$ref": "#/$defs/SharePoint"
+        },
+        {
+          "$ref": "#/$defs/JDBC"
+        }
+      ],
+      "title": "Source"
+    },
+    "limits": {
+      "$ref": "#/$defs/Limits"
+    },
+    "allow_writes": {
+      "default": false,
+      "title": "Allow Writes",
+      "type": "boolean"
+    },
+    "schema_policy": {
+      "const": "raw",
+      "default": "raw",
+      "title": "Schema Policy",
+      "type": "string"
+    }
+  },
+  "required": [
+    "dataset_id",
+    "destination",
+    "source"
+  ],
+  "title": "Config",
+  "type": "object"
+}

@@ -1,0 +1,30 @@
+{
+  "dataset_id": "example_dataset",
+  "allow_writes": false,
+  "destination": {
+    "catalog": "demo_catalog",
+    "schema": "ingestion_raw",
+    "table": "example_records",
+    "ops_schema": "ingestion_ops"
+  },
+  "source": {
+    "kind": "api",
+    "url": "https://api.example.invalid/items",
+    "records_path": "data.items",
+    "key_fields": [
+      "id"
+    ],
+    "pagination": {
+      "mode": "cursor",
+      "parameter": "cursor",
+      "next_path": "paging.next"
+    },
+    "incremental": {
+      "mode": "watermark",
+      "field": "updated_at",
+      "parameter": "updated_since",
+      "initial": "2026-01-01T00:00:00Z",
+      "lookback": 60
+    }
+  }
+}

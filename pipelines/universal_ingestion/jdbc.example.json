@@ -1,0 +1,25 @@
+{
+  "dataset_id": "example_dataset",
+  "allow_writes": false,
+  "destination": {
+    "catalog": "demo_catalog",
+    "schema": "ingestion_raw",
+    "table": "example_records",
+    "ops_schema": "ingestion_ops"
+  },
+  "source": {
+    "kind": "jdbc",
+    "connection": "approved_connection",
+    "table": "public.items",
+    "dialect": "postgresql",
+    "key_fields": [
+      "id"
+    ],
+    "incremental": {
+      "mode": "watermark",
+      "field": "updated_at",
+      "initial": "2026-01-01T00:00:00Z",
+      "lookback": 60
+    }
+  }
+}

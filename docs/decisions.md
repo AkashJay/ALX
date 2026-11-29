@@ -85,3 +85,14 @@ checks remain. Failed extraction is retried on later pipeline passes after backo
 the existing shared attempt/rate limits; exhaustion is terminal VALIDATION_FAILED. Valid
 interactions continue to publish. Preserve failed candidate attempts for audit. Revision
 changes create new identities and supersede old review statuses through normal replay.
+
+## ADR-013 — Reusable source ingestion upstream of conversation analytics
+The user authorizes a new universal_ingestion pipeline with a thin notebook and reusable
+Python connectors. It is independent of the existing conversation feed contracts. This
+extends ADR-003: external API/SharePoint/JDBC retrieval may write raw UC records directly;
+existing Auto Loader conversation ingestion is not replaced. V1 is a bounded manual batch
+engine with typed source capabilities, durable state and recoverable raw batch publication.
+No inference or source-system mutations. UC JDBC connections supply database credentials.
+Only supported modes are accepted; unsupported advanced protocols fail closed. Single
+registration/writer per dataset is the initial operating contract; lease fencing protects
+resumed work. Live integration and expanded SharePoint/API protocols remain acceptance gates.

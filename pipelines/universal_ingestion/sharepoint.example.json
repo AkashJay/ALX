@@ -1,0 +1,26 @@
+{
+  "dataset_id": "example_dataset",
+  "allow_writes": false,
+  "destination": {
+    "catalog": "demo_catalog",
+    "schema": "ingestion_raw",
+    "table": "example_records",
+    "ops_schema": "ingestion_ops"
+  },
+  "source": {
+    "kind": "sharepoint",
+    "resource": "library",
+    "site_id": "replace-site-id",
+    "resource_id": "replace-drive-id",
+    "auth": {
+      "mode": "oauth_client",
+      "token_url": "https://login.microsoftonline.com/replace-tenant-id/oauth2/v2.0/token",
+      "client_id": "replace-client-id",
+      "scope": "https://graph.microsoft.com/.default",
+      "secret": {
+        "scope": "ingestion",
+        "key": "sharepoint-client-secret"
+      }
+    }
+  }
+}
