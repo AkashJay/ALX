@@ -1,0 +1,5 @@
+# Paths supplied at runtime; independent from legacy revision-based event feeds.
+defaults:
+  schema_name: equiprag_bronze
+  namespace: equiprag
+  allow_writes: false

@@ -96,3 +96,14 @@ No inference or source-system mutations. UC JDBC connections supply database cre
 Only supported modes are accepted; unsupported advanced protocols fail closed. Single
 registration/writer per dataset is the initial operating contract; lease fencing protects
 resumed work. Live integration and expanded SharePoint/API protocols remain acceptance gates.
+
+## ADR-014 — Actual chat snapshot Bronze adapter (2026-12-04)
+Accept manual application JSONL snapshots as a separate, versioned chat-export contract.
+Keep independent text/voice-export raw tables and checkpoints, preserving all original
+fields and invalid receipts. Adapter identities include project/session scope; export
+stream is provenance, not inferred microphone input. Missing source revision/deletion/
+permission fields are not fabricated. This path does not yet feed the old revision-based
+Silver engine. Later milestones implement snapshot reconciliation and contextual analytics.
+Pure parsing may execute as a Spark UDF; no remote calls or side effects inside it.
+The user will implement the dashboard from this repository in a separate dashboards/
+folder in its own milestone. No dashboard implementation is claimed by this adapter work.

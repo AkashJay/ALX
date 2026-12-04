@@ -236,3 +236,52 @@ Graph token resync, SharePoint discovery/history/attachments, JDBC log CDC and l
 partitioned reads are not implemented. Raw receipt history can overlap across polls.
 User authorized selectively staging and committing the implementation on dev; pushing
 and deployment remain separate future steps. Existing manual notebook edit excluded.
+
+## 2026-12-01 — Live API evidence and ingestion chat handoff
+User reported a successful Free Edition serverless API run against JSONPlaceholder:
+100 records/1 page, no errors, raw view count 100, registered state with 1 committed
+page and matching configuration. This validates that specific live API/Delta path;
+SharePoint, JDBC, live incremental changes and crash recovery remain unvalidated.
+Added UNIVERSAL_INGESTION_HANDOFF.md with code ownership, published commit, exact
+non-secret demo settings/results, bounded-extraction limits and the next PostgreSQL
+connectivity question. Documentation-only update; tests not rerun. No commit/push.
+
+## 2026-12-04 — Actual chat analytics POC milestone 1
+User approved management dashboard sections and asked this chat to own landed JSONL ->
+Gold facts/dimensions/KPI views and dashboard. Added CHAT_ANALYTICS_POC_SPEC.md defining
+source mapping, snapshot conflict semantics, metric denominators/unknowns, proposed Gold
+grains, restricted explorer, enrichment context and validation gates. Existing Gold strips
+most timing/reference/procedure fields and only publishes enriched interactions: extensions
+are required; separate observed-turn metrics will preserve operational coverage.
+Read-only profiling confirmed 154 messages/77 pairs/2 sessions, text/voice-workflow median
+supplied latency 5755.5/2063 ms, citation versus source_refs differences, 41 procedure and
+2 terminal observations. No new runtime code, live inference or cloud run. No tests rerun
+for documentation-only work; git diff --check used. Raw sample files remain untracked and
+were not staged or uploaded. Ingestion-chat scope and user notebook edit left untouched.
+Next: source adapter and Bronze development with synthetic structural fixtures.
+
+## 2026-12-04 — Actual chat POC milestone 2: adapter and Bronze
+Implemented conversation_ingestion/chat_adapter.py (pure actual-export parser, scoped keys,
+lossless accepted nested metadata, warnings and quarantine) and chat_bronze.py (typed
+layered settings, atomic SQLite local receipt/checkpoint harness, independent text/voice
+Auto Loader streams and restricted quarantine view). Added chat_exports.yaml contract,
+thin ingest_chat_exports notebook, CHAT_EXPORTS_BRONZE.md guide and ADR-014. New code
+is isolated from the old revision-based event feeds and the universal ingestion platform.
+Silver snapshot reconciliation is NOT implemented in this milestone. Dashboard will live
+in a separate dashboards/ repository folder in its later milestone, as requested.
+
+Executed `.venv/bin/pytest -q`: 148 passed (22 new adapter/Bronze tests relative to 126
+baseline). Ruff checks/format and targeted mypy passed. Actual files validated in temporary
+local landing directories: 154 received/accepted, 0 quarantined, 154 distinct message keys,
+2 conversations, 77 turns, 0 warnings; replay 0 receipts. Temporary copies removed by
+TemporaryDirectory. Tests cover malformed/invalid structures, nested metadata preservation,
+scoped identity, same-file replay, changed-file rejection, retained re-export observations,
+changed-payload identity, invalid UTF8 byte preservation, config/write gates and fake cloud
+writer wiring for separate checkpoints/targets. Fake Spark tests are not cloud execution.
+
+Open live gate: package install, user upload, Auto Loader/UDF runtime verification, raw
+counts 8/146, quarantine count 0 and no count growth on same-file replay. No live LLM calls,
+no source uploads, commits or pushes. Existing user notebook changes preserved. Source
+files remain untracked; never include them in publication by default. Cloud text decoding
+of non-UTF8 data is not verified; valid UTF8 JSONL is the contract. Namespace/adapter/path
+changes require explicit checkpoint migration; automatic migration not implemented.
