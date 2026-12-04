@@ -323,3 +323,41 @@ conflicts/rejections/issues. Repeated input retained 154 canonical messages; rev
 produced identical output. No real conversation fixtures committed. No LLM calls/cloud
 execution, commits or pushes. Next gate: user package install/config, live Silver run,
 2/154 and child-count reconciliation, then repeat-run snapshot-hash/count stability.
+
+## M3 live acceptance — user-reported Databricks results
+M3 is complete for the agreed actual-sample validation scope. User pulled commit 865c132,
+installed the package and verified Silver imports. Configuration: workspace catalog,
+equiprag_bronze -> equiprag_silver, max_receipts=10000, max_input_bytes=16000000.
+Write-enabled run SUCCEEDED: 154 receipts/accepted observations/distinct source messages/
+canonical messages, 2 conversations, 0 rejected receipts and 0 conflicted messages.
+User queried all published views: conversations=2, messages=154, references=68, tools=84,
+images=15, procedures=41, conflicts=0, rejected=0, issues=0. A second unchanged-input run
+SUCCEEDED with the same counts and snapshot hash comparison returned True.
+Evidence is user-provided output, not direct workspace inspection. This proves the tested
+publication/view/replay path; live conflict and failure scenarios remain covered locally
+only. M4 interaction/contextual enrichment adaptation and Gold/dashboard remain pending.
+Documentation-only acceptance update; no runtime changes, tests rerun, commit or push.
+
+## 2026-12-04 — M4 contextual interactions/enrichment development; live gate pending
+Added interaction_processing/chat_context.py (observed turns, pair eligibility, bounded
+past-only context, bridges and context-dependent hashes). Added llm_enrichment/chat_context.py
+(strict nullable signal/evidence schema, mock provider, validation and fenced worker) and
+chat_manual.py (typed config, isolated Delta request/episode tables, bounded serial calls,
+current-source status/observation/bridge views). Added prompt chat_context_v1, YAML/JSON
+contracts, thin enrich_chat_exports notebook, guide CHAT_CONTEXT_ENRICHMENT.md and ADR-016.
+Legacy inference and universal ingestion untouched; Gold/dashboard still later milestones.
+
+Actual source local experiment: 77 observed/eligible turns, 0 excluded, 154 message links;
+max selected context/current content 5401 characters. Temporary SQLite ledger mock run:
+77 VALIDATED results (mostly null semantics by design), replay zero calls. No live model
+used; no semantic-quality claim from mock output. All actual data remained local.
+`.venv/bin/pytest -q`: 174 passed. Targeted Ruff and mypy passed; notebook AST checked.
+14 new tests cover context/invalidation, eligibility, evidence roles/schema, redaction,
+replay/supersession, retry exhaustion/audit, refusal and fake-cloud stage/batch/staleness.
+Initial mypy annotations failed and were fixed before final passing run.
+
+Live acceptance pending: user publish/pull/install, interactions 77/77/0 and bridge 154,
+small mock run, explicit hosted-model/content configuration, three live requests and
+label/evidence inspection, then remaining sample and zero-call replay. Default max_calls=3,
+allow_live_content=false. Single orchestrator; bounded POC scans and simplified regex PII
+minimization, not production-scale/privacy completeness. No commits or pushes this turn.

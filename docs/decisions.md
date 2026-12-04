@@ -121,3 +121,18 @@ One writer and serialized initial registration are required. This is a full-hist
 reconciliation, not production incremental distributed processing. Namespace/adapter and
 Bronze source set must remain stable; new authoritative snapshots/deletion protocols will
 require a subsequent ADR. Raw text/metadata views are restricted, not aggregate BI grants.
+
+## ADR-016 — Contextual actual-chat interactions and evidence-backed signals
+Separate observed turns from eligible/validated enrichment so incomplete turns or inference
+failures do not erase activity counts. Context is bounded preceding turns only, with no
+future messages or silent truncation of a current turn. Conversation source conflicts/order
+issues conservatively block inference. Content hashes include exact selected context and
+policy limits; contextual changes invalidate dependent identities. Signals concern the
+current turn; explicit feedback/resolution/correction requires current user evidence.
+Interpretations are candidates, not technical correctness or physical work verification.
+Use isolated chat Delta request/episode tables with the existing fenced ledger primitives,
+bounded serialized calls, retries, attempt evidence and provider provenance. Live hosted
+Databricks content sending requires runtime opt-in; default mock makes no remote requests.
+Existing Azure/legacy enrichment remains unchanged. Single orchestrator/initial registration
+required for this POC. No claim of exactly-once remote billing. Dashboard code deferred to
+its own dashboards/ folder and Gold milestone.

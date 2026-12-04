@@ -1,0 +1,288 @@
+import json
+from pathlib import Path
+
+from equiprag_system2.common.state import State
+from equiprag_system2.pipelines.conversation_ingestion.chat_adapter import adapt
+from equiprag_system2.pipelines.interaction_processing.chat_context import build_chat_interactions
+from equiprag_system2.pipelines.llm_enrichment.chat_context import (
+    LABELS,
+    SIGNALS,
+    Candidate,
+    MockChatProvider,
+    model_input,
+    run_local,
+    validate,
+)
+from equiprag_system2.pipelines.llm_enrichment.chat_manual import ChatEnrichmentSettings, provenance
+from equiprag_system2.pipelines.llm_enrichment.ledger import Ledger
+from equiprag_system2.pipelines.silver_processing.chat_snapshots import canonicalize_chat
+
+
+def silver(turns=3):
+    rows = []
+    for n in range(turns * 2):
+        p = dict(
+            project_id="p",
+            session_id="s",
+            message_id=str(n),
+            message_index=n + 1,
+            turn_index=n // 2 + 1,
+            role="user" if n % 2 == 0 else "assistant",
+            content="synthetic pump" if n == 0 else "next" if n % 2 == 0 else "Synthetic answer",
+            timestamp_utc=f"2026-01-01T00:00:{n:02d}Z",
+        )
+        rows.append({"source_filename": "fixture", "adapted": adapt(json.dumps(p), "voice")})
+    return canonicalize_chat(rows)
+
+
+def candidate():
+    return {**{k: None for k in (*LABELS, *SIGNALS)}, "evidence": []}
+
+
+def test_context_past_only_and_window():
+    result = build_chat_interactions(silver(), 1)
+    assert result["metrics"] == {"observed_turns": 3, "eligible_turns": 3, "excluded_turns": 0}
+    assert len(result["bridge"]) == 6
+    a, b, c = result["interactions"]
+    assert len(a["messages"]) == 2
+    assert len(b["messages"]) == len(c["messages"]) == 4
+    assert c["context_message_ids"] == b["current_message_ids"]
+    assert a["context_message_ids"] == []
+    assert all(x["response_latency_ms"] == 1000 for x in result["observations"])
+
+
+def test_context_change_invalidates_dependent_request_only():
+    base = silver()
+    before = build_chat_interactions(base, 1)["interactions"]
+    next(m for m in base["messages"] if m["sequence_no"] == 1)["content"] = "changed"
+    after = build_chat_interactions(base, 1)["interactions"]
+    assert before[0]["source_content_hash"] != after[0]["source_content_hash"]
+    assert before[1]["source_content_hash"] != after[1]["source_content_hash"]
+    assert before[2]["source_content_hash"] == after[2]["source_content_hash"]
+
+
+def test_oversize_not_silently_truncated():
+    result = build_chat_interactions(silver(), 3, 1)
+    assert result["metrics"]["observed_turns"] == 3
+    assert result["interactions"] == []
+
+
+def test_incomplete_and_source_conflicts_preserve_observations():
+    data = silver(1)
+    data["messages"] = [m for m in data["messages"] if m["role"] == "user"]
+    result = build_chat_interactions(data)
+    assert result["observations"][0]["status"] == "INCOMPLETE"
+    assert result["interactions"] == []
+    data = silver(1)
+    data["issues"] = [
+        {"conversation_key": data["messages"][0]["conversation_key"], "reason": "gap"}
+    ]
+    assert build_chat_interactions(data)["metrics"]["excluded_turns"] == 1
+
+
+def test_schema_and_exact_evidence():
+    i = build_chat_interactions(silver(1))["interactions"][0]
+    c = candidate()
+    c["equipment"] = "synthetic pump"
+    assert validate(c, i) == ["MISSING_CLAIM_EVIDENCE:equipment"]
+    c["evidence"] = [
+        {
+            "claim": "equipment",
+            "message_id": i["current_message_ids"][0],
+            "excerpt": "synthetic pump",
+        }
+    ]
+    assert validate(c, i) == []
+    c["evidence"][0]["excerpt"] = "fabricated"
+    assert "INVALID_SOURCE_EVIDENCE" in validate(c, i)
+    c["unexpected"] = True
+    assert validate(c, i) == ["INVALID_CANDIDATE_SCHEMA"]
+
+
+def test_old_outcome_and_assistant_claim_do_not_validate():
+    i = build_chat_interactions(silver())["interactions"][1]
+    c = candidate()
+    c["resolution_confirmed"] = True
+    c["evidence"] = [
+        {
+            "claim": "resolution_confirmed",
+            "message_id": i["context_message_ids"][0],
+            "excerpt": "synthetic pump",
+        }
+    ]
+    assert "MISSING_CURRENT_TURN_EVIDENCE:resolution_confirmed" in validate(c, i)
+    c["evidence"] = [
+        {
+            "claim": "resolution_confirmed",
+            "message_id": i["current_message_ids"][1],
+            "excerpt": "Synthetic answer",
+        }
+    ]
+    assert "USER_EVIDENCE_REQUIRED:resolution_confirmed" in validate(c, i)
+
+
+def test_repeated_request_requires_two_user_messages():
+    i = build_chat_interactions(silver())["interactions"][1]
+    c = candidate()
+    c["repeated_unmet_request"] = True
+    c["evidence"] = [
+        {
+            "claim": "repeated_unmet_request",
+            "message_id": i["current_message_ids"][0],
+            "excerpt": "next",
+        }
+    ]
+    assert "REPEATED_REQUEST_REQUIRES_TWO_USER_MESSAGES" in validate(c, i)
+
+
+def test_minimize_preserves_current_context_ids():
+    i = build_chat_interactions(silver(1))["interactions"][0]
+    i["messages"][0]["content"] = "email test@example.org password=abcd"
+    prepared = model_input(i)
+    assert "test@example.org" not in str(prepared)
+    assert "abcd" not in str(prepared)
+    assert prepared["current_message_ids"] == i["current_message_ids"]
+
+
+def test_local_durable_replay_and_supersession(tmp_path):
+    state = State(tmp_path / "ledger.sqlite")
+    ledger = Ledger(state)
+    mock = MockChatProvider()
+    interactions = build_chat_interactions(silver())["interactions"]
+    assert (
+        run_local(ledger, interactions, {"revision": "v1"}, mock, max_calls=3) == ["VALIDATED"] * 3
+    )
+    assert mock.calls == 3
+    state.close()
+    state = State(tmp_path / "ledger.sqlite")
+    ledger = Ledger(state)
+    assert run_local(ledger, interactions, {"revision": "v1"}, mock, max_calls=3) == []
+    assert mock.calls == 3
+    assert len(run_local(ledger, interactions, {"revision": "v2"}, mock, max_calls=1)) == 1
+    assert (
+        state.db.execute("SELECT count(*) FROM requests WHERE status='SUPERSEDED'").fetchone()[0]
+        == 3
+    )
+    state.close()
+
+
+def test_provenance_changes_and_strict_schema():
+    root = Path(__file__).resolve().parents[2]
+    cfg = ChatEnrichmentSettings(catalog="workspace")
+    first, _ = provenance(root, cfg)
+    second, _ = provenance(root, cfg.model_copy(update={"model_revision": "mock-v2"}))
+    assert first != second
+    schema = Candidate.model_json_schema()
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == set(schema["properties"])
+
+
+def test_noncontiguous_turns_are_not_enriched():
+    data = silver(2)
+    ordered = sorted(data["messages"], key=lambda m: m["sequence_no"])
+    ordered[1]["turn_key"], ordered[2]["turn_key"] = ordered[2]["turn_key"], ordered[1]["turn_key"]
+    assert build_chat_interactions(data)["interactions"] == []
+
+
+def test_invalid_candidate_retry_exhaustion_and_audit(tmp_path):
+    from equiprag_system2.pipelines.llm_enrichment.chat_context import work_claim
+    from equiprag_system2.pipelines.llm_enrichment.providers import Response
+
+    class Bad:
+        def generate(self, _):
+            return Response({"untrusted": "not-schema"})
+
+    state = State(tmp_path / "retry.sqlite")
+    ledger = Ledger(state)
+    ledger.reconcile(build_chat_interactions(silver(1))["interactions"], {"v": 1})
+    claim = ledger.claim(2, 180)
+    assert work_claim(ledger, claim, Bad(), max_attempts=2) == "RETRYABLE_FAILED"
+    with state.db:
+        state.db.execute("UPDATE requests SET next_attempt=0")
+    claim = ledger.claim(2, 180)
+    assert work_claim(ledger, claim, Bad(), max_attempts=2) == "VALIDATION_FAILED"
+    assert ledger.claim(2, 180) is None
+    assert (
+        state.db.execute(
+            "SELECT count(*) FROM snapshots WHERE name LIKE 'candidate_attempt:%'"
+        ).fetchone()[0]
+        == 2
+    )
+    state.close()
+
+
+def test_refusal_terminal(tmp_path):
+    from equiprag_system2.pipelines.llm_enrichment.chat_context import work_claim
+    from equiprag_system2.pipelines.llm_enrichment.providers import ProviderError
+
+    class Refuse:
+        def generate(self, _):
+            raise ProviderError("REFUSED")
+
+    state = State(tmp_path / "refusal.sqlite")
+    ledger = Ledger(state)
+    ledger.reconcile(build_chat_interactions(silver(1))["interactions"], {"v": 1})
+    assert work_claim(ledger, ledger.claim(3, 180), Refuse(), max_attempts=3) == "PERMANENT_FAILED"
+    state.close()
+
+
+def test_cloud_interaction_and_mock_execution(monkeypatch):
+    import copy
+
+    from equiprag_system2.pipelines.llm_enrichment import chat_manual
+
+    class Store:
+        data = {}
+
+        def __init__(self, spark, cfg):
+            pass
+
+        def initialize(self):
+            pass
+
+        def get(self, table, key):
+            row = self.data.get((table, key))
+            return copy.deepcopy(row["payload"]) if row else None
+
+        def put(self, table, key, payload, scope=""):
+            self.data[table, key] = {
+                "key": key,
+                "scope": scope,
+                "payload": copy.deepcopy(payload),
+                "token": 0,
+            }
+
+        def rows(self, table, keys=None, scopes=None):
+            return [
+                copy.deepcopy(r)
+                for (t, k), r in self.data.items()
+                if t == table
+                and (keys is None or k in keys)
+                and (scopes is None or r["scope"] in scopes)
+            ]
+
+        def compare_swap(self, table, key, token, value):
+            r = self.data[table, key]
+            if r["token"] != token:
+                return False
+            r.update(payload=copy.deepcopy(value), token=token + 1)
+            return True
+
+    monkeypatch.setattr(chat_manual, "ChatStore", Store)
+    monkeypatch.setattr(chat_manual, "source_snapshot", lambda *_: (silver(2), "silver1"))
+    monkeypatch.setattr(chat_manual, "install_views", lambda *_: None)
+    monkeypatch.setattr(chat_manual.time, "sleep", lambda *_: None)
+    root = Path(__file__).resolve().parents[2]
+    cfg = ChatEnrichmentSettings(catalog="workspace", allow_writes=True, max_calls=1)
+    built = chat_manual.execute(None, root, cfg, "interactions")
+    assert built["eligible_turns"] == 2
+    first = chat_manual.execute(None, root, cfg, "enrich")
+    assert first["calls"] == 1 and first["outcomes"] == {"VALIDATED": 1}
+    assert chat_manual.execute(None, root, cfg, "enrich")["calls"] == 1
+    assert chat_manual.execute(None, root, cfg, "enrich")["calls"] == 0
+    assert all(r["payload"].get("candidate_attempts") for r in Store(None, None).rows("requests"))
+    monkeypatch.setattr(chat_manual, "source_snapshot", lambda *_: (silver(2), "changed"))
+    import pytest
+
+    with pytest.raises(ValueError, match="REBUILD_INTERACTIONS"):
+        chat_manual.execute(None, root, cfg, "enrich")

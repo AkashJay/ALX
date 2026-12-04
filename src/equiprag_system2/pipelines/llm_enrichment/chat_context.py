@@ -1,0 +1,199 @@
+"""Strict contextual signals, evidence validation and bounded fenced execution."""
+
+import time
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from equiprag_system2.pipelines.llm_enrichment.providers import ProviderError, Response, minimize
+
+SIGNALS = (
+    "positive_feedback",
+    "negative_feedback",
+    "resolution_confirmed",
+    "user_correction",
+    "repeated_unmet_request",
+    "clarification_requested",
+    "follow_up_present",
+)
+LABELS = ("topic", "intent", "equipment", "reported_symptom")
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    claim: Literal[
+        "topic",
+        "intent",
+        "equipment",
+        "reported_symptom",
+        "positive_feedback",
+        "negative_feedback",
+        "resolution_confirmed",
+        "user_correction",
+        "repeated_unmet_request",
+        "clarification_requested",
+        "follow_up_present",
+    ]
+    message_id: str = Field(min_length=1)
+    excerpt: str = Field(min_length=1)
+
+
+class Candidate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    topic: str | None
+    intent: (
+        Literal[
+            "installation",
+            "troubleshooting",
+            "operational_guidance",
+            "information_request",
+            "procedure_navigation",
+            "other",
+        ]
+        | None
+    )
+    equipment: str | None
+    reported_symptom: str | None
+    positive_feedback: bool | None
+    negative_feedback: bool | None
+    resolution_confirmed: bool | None
+    user_correction: bool | None
+    repeated_unmet_request: bool | None
+    clarification_requested: bool | None
+    follow_up_present: bool | None
+    evidence: list[Evidence]
+
+
+def validate(candidate: dict, interaction: dict) -> list[str]:
+    try:
+        parsed = Candidate.model_validate(candidate).model_dump()
+    except ValidationError:
+        return ["INVALID_CANDIDATE_SCHEMA"]
+    messages = {m["message_id"]: m for m in interaction["messages"]}
+    current = set(interaction["current_message_ids"])
+    evidence: dict = {}
+    errors = set()
+    for item in parsed["evidence"]:
+        message = messages.get(item["message_id"])
+        if not message or item["excerpt"] not in message["content"]:
+            errors.add("INVALID_SOURCE_EVIDENCE")
+            continue
+        evidence.setdefault(item["claim"], []).append((item, message))
+    for field in (*LABELS, *SIGNALS):
+        value = parsed[field]
+        if value is None:
+            continue
+        if isinstance(value, str) and not value.strip():
+            errors.add("EMPTY_LABEL")
+        refs = evidence.get(field, [])
+        if not refs:
+            errors.add("MISSING_CLAIM_EVIDENCE:" + field)
+        if field in SIGNALS:
+            # Signals concern THIS turn, not an earlier success copied onto all later turns.
+            current_refs = [(e, m) for e, m in refs if e["message_id"] in current]
+            if not current_refs:
+                errors.add("MISSING_CURRENT_TURN_EVIDENCE:" + field)
+            if field in (
+                "positive_feedback",
+                "negative_feedback",
+                "resolution_confirmed",
+                "user_correction",
+                "repeated_unmet_request",
+            ) and not any(m["role"] == "user" for _, m in current_refs):
+                errors.add("USER_EVIDENCE_REQUIRED:" + field)
+            if field == "clarification_requested" and not any(
+                m["role"] == "assistant" for _, m in current_refs
+            ):
+                errors.add("ASSISTANT_EVIDENCE_REQUIRED:" + field)
+            if (
+                field == "repeated_unmet_request"
+                and value is True
+                and len({e["message_id"] for e, m in refs if m["role"] == "user"}) < 2
+            ):
+                errors.add("REPEATED_REQUEST_REQUIRES_TWO_USER_MESSAGES")
+    return sorted(errors)
+
+
+class MockChatProvider:
+    """Explicit mock: no semantic outcome claims; only quotes literal synthetic equipment."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def generate(self, interaction):
+        self.calls += 1
+        result: dict = {name: None for name in (*LABELS, *SIGNALS)}
+        result["evidence"] = []
+        for m in interaction["messages"]:
+            if m["role"] == "user" and "synthetic pump" in m["content"]:
+                result["equipment"] = "synthetic pump"
+                result["evidence"] = [
+                    {
+                        "claim": "equipment",
+                        "message_id": m["message_id"],
+                        "excerpt": "synthetic pump",
+                    }
+                ]
+                break
+        return Response(result)
+
+
+def model_input(interaction: dict) -> dict:
+    return {
+        **minimize(interaction),
+        "current_message_ids": interaction["current_message_ids"],
+        "context_message_ids": interaction["context_message_ids"],
+    }
+
+
+def work_claim(ledger, claim: dict, provider, *, max_attempts: int, cloud: bool = False) -> str:
+    value = claim["payload"] if cloud else claim
+    interaction = model_input(value["input"])
+    try:
+        response = provider.generate(interaction)
+        errors = validate(response.candidate, interaction)
+        status = (
+            "VALIDATED"
+            if not errors
+            else "RETRYABLE_FAILED"
+            if value["attempts"] < max_attempts
+            else "VALIDATION_FAILED"
+        )
+        kwargs = {
+            "candidate": response.candidate,
+            "errors": errors,
+            "error": "CANDIDATE_VALIDATION_FAILED" if errors else None,
+            "delay": min(60, 2 ** value["attempts"]) if errors else 0,
+        }
+        if cloud:
+            value.setdefault("candidate_attempts", []).append(
+                {
+                    "attempt": value["attempts"],
+                    "candidate": response.candidate,
+                    "errors": errors,
+                    "usage": response.usage,
+                    "provider_request_id": response.request_id,
+                }
+            )
+    except ProviderError as error:
+        status = (
+            "RETRYABLE_FAILED"
+            if error.retryable and value["attempts"] < max_attempts
+            else "PERMANENT_FAILED"
+        )
+        kwargs = {"error": error.category, "delay": min(60, 2 ** value["attempts"])}
+    if not ledger.finish(claim, status, **kwargs):
+        return "STALE_CLAIM"
+    return status
+
+
+def run_local(ledger, interactions, provenance, provider, max_calls=3, max_attempts=3):
+    ledger.reconcile(interactions, provenance)
+    statuses = []
+    for _ in range(max_calls):
+        claim = ledger.claim(max_attempts, 180)
+        if claim is None:
+            break
+        statuses.append(work_claim(ledger, claim, provider, max_attempts=max_attempts))
+        time.sleep(0.01)
+    return statuses

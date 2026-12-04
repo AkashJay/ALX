@@ -1,0 +1,11 @@
+defaults:
+  silver_schema: equiprag_silver
+  enrichment_schema: equiprag_enrichment
+  allow_writes: false
+  allow_live_content: false
+  provider: mock
+  context_turns: 3
+  max_context_chars: 24000
+  max_calls: 3
+  max_attempts: 3
+  requests_per_second: 1

@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "enum": [
+            "topic",
+            "intent",
+            "equipment",
+            "reported_symptom",
+            "positive_feedback",
+            "negative_feedback",
+            "resolution_confirmed",
+            "user_correction",
+            "repeated_unmet_request",
+            "clarification_requested",
+            "follow_up_present"
+          ],
+          "title": "Claim",
+          "type": "string"
+        },
+        "message_id": {
+          "minLength": 1,
+          "title": "Message Id",
+          "type": "string"
+        },
+        "excerpt": {
+          "minLength": 1,
+          "title": "Excerpt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "message_id",
+        "excerpt"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "topic": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Topic"
+    },
+    "intent": {
+      "anyOf": [
+        {
+          "enum": [
+            "installation",
+            "troubleshooting",
+            "operational_guidance",
+            "information_request",
+            "procedure_navigation",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Intent"
+    },
+    "equipment": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Equipment"
+    },
+    "reported_symptom": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reported Symptom"
+    },
+    "positive_feedback": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Positive Feedback"
+    },
+    "negative_feedback": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Negative Feedback"
+    },
+    "resolution_confirmed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Resolution Confirmed"
+    },
+    "user_correction": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "User Correction"
+    },
+    "repeated_unmet_request": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Repeated Unmet Request"
+    },
+    "clarification_requested": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Clarification Requested"
+    },
+    "follow_up_present": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Follow Up Present"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    }
+  },
+  "required": [
+    "topic",
+    "intent",
+    "equipment",
+    "reported_symptom",
+    "positive_feedback",
+    "negative_feedback",
+    "resolution_confirmed",
+    "user_correction",
+    "repeated_unmet_request",
+    "clarification_requested",
+    "follow_up_present",
+    "evidence"
+  ],
+  "title": "Candidate",
+  "type": "object"
+}
