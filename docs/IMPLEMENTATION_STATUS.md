@@ -285,3 +285,41 @@ no source uploads, commits or pushes. Existing user notebook changes preserved. 
 files remain untracked; never include them in publication by default. Cloud text decoding
 of non-UTF8 data is not verified; valid UTF8 JSONL is the contract. Namespace/adapter/path
 changes require explicit checkpoint migration; automatic migration not implemented.
+
+## M2 live acceptance — user-reported Databricks results
+Actual chat adapter/Bronze milestone is complete for the agreed sample acceptance scope.
+User installed commit 1265bfa, verified adapter chat-snapshot-v1, configured workspace /
+equiprag_bronze and uploaded text_chat_log.jsonl (20060 bytes) and voice_chat_log.jsonl
+(126204 bytes) beneath the managed landing volume chat_exports/text and chat_exports/voice.
+Checkpoint root: /Volumes/workspace/equiprag_ops/equiprag_checkpoints/actual_chat_v1.
+First ingest_cloud run SUCCEEDED: chat_text_raw=8, chat_voice_raw=146, quarantine=0.
+A second run with unchanged files/configuration SUCCEEDED and returned the same counts:
+8 / 146 / 0. This confirms same-file replay did not append duplicate receipts in this
+workspace. Serverless emitted a UDF eval-type inference warning, but both runs completed.
+Evidence supplied by user; no direct workspace inspection by this agent. This acceptance
+does not claim cloud malformed-input, crash-recovery or changed-file tests, nor Silver/Gold
+adaptation. Next milestone: canonical snapshot Silver with deduplication, conflict handling,
+metadata preservation and session/message reconciliation. Documentation update only;
+no runtime changes, test rerun, commit or push for this acceptance record.
+
+## 2026-12-04 — M3 actual chat Silver development complete; live gate pending
+Added silver_processing/chat_snapshots.py pure canonicalization, chat_manual.py typed config
+and bounded atomic Delta publication, pipeline chat_snapshots.yaml, thin Silver notebook,
+CHAT_EXPORTS_SILVER.md and ADR-015. Canonical scoped sessions/messages deduplicate identical
+payloads, retain source metadata/null semantics, block conflicting payload versions, and
+expose order/gap issues plus reference/tool/image/procedure children. No invented revisions,
+deletes, closure, channel or consent. Legacy event processing and ingestion platform unchanged.
+Full-history driver reconciliation is explicitly bounded to 10k receipts/16MB by default;
+not production distributed incremental state. One writer required. New objects are chat_*
+Silver views over a single atomic publication, not Gold objects.
+
+Validation: `.venv/bin/pytest -q` 160 passed; Ruff check/format and targeted mypy passed.
+12 new synthetic tests cover duplicate/scoped keys, ordering independence, conflicts,
+metadata/child preservation, absent vs null, source hash integrity, invalid adapters,
+no inferred deletes, order/gap flags, byte/receipt bounds before writes, write gate and
+fake-Spark publication SQL. Read-only actual-sample validation: 154 canonical messages,
+2 sessions, 77 turn keys; 68 references, 84 tool links, 15 images, 41 procedures; zero
+conflicts/rejections/issues. Repeated input retained 154 canonical messages; reverse input
+produced identical output. No real conversation fixtures committed. No LLM calls/cloud
+execution, commits or pushes. Next gate: user package install/config, live Silver run,
+2/154 and child-count reconciliation, then repeat-run snapshot-hash/count stability.

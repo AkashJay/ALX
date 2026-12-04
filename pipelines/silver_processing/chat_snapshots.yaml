@@ -1,0 +1,6 @@
+defaults:
+  bronze_schema: equiprag_bronze
+  silver_schema: equiprag_silver
+  allow_writes: false
+  max_receipts: 10000
+  max_input_bytes: 16000000

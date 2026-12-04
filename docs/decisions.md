@@ -107,3 +107,17 @@ Silver engine. Later milestones implement snapshot reconciliation and contextual
 Pure parsing may execute as a Spark UDF; no remote calls or side effects inside it.
 The user will implement the dashboard from this repository in a separate dashboards/
 folder in its own milestone. No dashboard implementation is claimed by this adapter work.
+
+## ADR-015 — Snapshot Silver and bounded atomic POC publication
+Actual chat Silver groups scoped message keys across all retained Bronze observations.
+Identical source payloads deduplicate; differing payloads without source revision ordering
+block that key and produce conflict metadata. No ingest-time winner, inferred deletions,
+formal session end or permission is invented. Source-order issues are retained as flags
+for the interaction milestone; messages remain available for raw activity reporting.
+Separate chat_* views preserve compatibility with legacy event Silver. For this bounded
+POC a single current Delta publication row serves all related typed views; the driver
+reads no more than configured receipt/byte bounds and fails before publishing if exceeded.
+One writer and serialized initial registration are required. This is a full-history POC
+reconciliation, not production incremental distributed processing. Namespace/adapter and
+Bronze source set must remain stable; new authoritative snapshots/deletion protocols will
+require a subsequent ADR. Raw text/metadata views are restricted, not aggregate BI grants.
