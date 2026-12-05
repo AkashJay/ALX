@@ -286,3 +286,63 @@ def test_cloud_interaction_and_mock_execution(monkeypatch):
 
     with pytest.raises(ValueError, match="REBUILD_INTERACTIONS"):
         chat_manual.execute(None, root, cfg, "enrich")
+
+
+def test_follow_up_rejects_assistant_invitation_and_requires_context():
+    i = build_chat_interactions(silver())["interactions"][1]
+    c = candidate()
+    c["follow_up_present"] = True
+    c["evidence"] = [
+        {
+            "claim": "follow_up_present",
+            "message_id": i["current_message_ids"][1],
+            "excerpt": "Synthetic answer",
+        }
+    ]
+    assert "USER_EVIDENCE_REQUIRED:follow_up_present" in validate(c, i)
+    c["evidence"] = [
+        {"claim": "follow_up_present", "message_id": i["current_message_ids"][0], "excerpt": "next"}
+    ]
+    assert "FOLLOW_UP_REQUIRES_PRECEDING_CONTEXT_EVIDENCE" in validate(c, i)
+    c["evidence"].append(
+        {
+            "claim": "follow_up_present",
+            "message_id": i["context_message_ids"][1],
+            "excerpt": "Synthetic answer",
+        }
+    )
+    assert validate(c, i) == []
+
+
+def test_aliases_preserve_raw_unknown_and_null():
+    from equiprag_system2.pipelines.llm_enrichment.chat_labels import load_aliases, normalize_labels
+
+    aliases = load_aliases(Path(__file__).resolve().parents[2])
+    c = {
+        "equipment": "Wiesheu steam reducer, E3 baking oven",
+        "topic": "Wiesheu steam reducer installation",
+    }
+    result = normalize_labels(c, aliases)
+    assert result["equipment"]["canonical"] == "Wiesheu steam reducer"
+    assert result["equipment"]["raw"] == c["equipment"]
+    assert result["topic"]["canonical"] == "Steam reducer installation"
+    other = normalize_labels({"equipment": "Different oven", "topic": None}, aliases)
+    assert other["equipment"] == {
+        "raw": "Different oven",
+        "canonical": "Different oven",
+        "mapped": False,
+    }
+    assert other["topic"]["canonical"] is None
+
+
+def test_v2_provenance_tracks_alias_changes(tmp_path):
+    from equiprag_system2.pipelines.llm_enrichment.chat_labels import load_aliases
+
+    root = Path(__file__).resolve().parents[2]
+    cfg = ChatEnrichmentSettings(catalog="workspace")
+    value, prompt = provenance(root, cfg)
+    from equiprag_system2.common.state import digest
+
+    assert value["policy_revision"] == "chat-evidence-v2"
+    assert value["label_alias_hash"] == digest(load_aliases(root))
+    assert "CURRENT USER continuation" in prompt

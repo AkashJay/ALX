@@ -1,0 +1,13 @@
+revision: demo-labels-v1
+# Explicit curated aliases only; unknown labels retain their original meaning.
+equipment:
+  Wiesheu steam reducer:
+    - Wiesheu steam reducer
+    - Wiesheu steam reducer (E3 baking oven)
+    - Wiesheu steam reducer, E3 baking oven
+topic:
+  Steam reducer installation:
+    - Steam reducer installation
+    - Wiesheu steam reducer installation
+    - installation steps for the Wiesheu steam reducer on the E3 baking oven
+    - Wiesheu steam reducer installation on E3 baking oven

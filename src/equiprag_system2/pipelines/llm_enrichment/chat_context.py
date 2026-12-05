@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from equiprag_system2.pipelines.llm_enrichment.chat_labels import normalize_labels
 from equiprag_system2.pipelines.llm_enrichment.providers import ProviderError, Response, minimize
 
 SIGNALS = (
@@ -99,6 +100,7 @@ def validate(candidate: dict, interaction: dict) -> list[str]:
                 "resolution_confirmed",
                 "user_correction",
                 "repeated_unmet_request",
+                "follow_up_present",
             ) and not any(m["role"] == "user" for _, m in current_refs):
                 errors.add("USER_EVIDENCE_REQUIRED:" + field)
             if field == "clarification_requested" and not any(
@@ -111,6 +113,10 @@ def validate(candidate: dict, interaction: dict) -> list[str]:
                 and len({e["message_id"] for e, m in refs if m["role"] == "user"}) < 2
             ):
                 errors.add("REPEATED_REQUEST_REQUIRES_TWO_USER_MESSAGES")
+            if field == "follow_up_present" and value is True:
+                context = set(interaction.get("context_message_ids", []))
+                if not any(e["message_id"] in context for e, _ in refs):
+                    errors.add("FOLLOW_UP_REQUIRES_PRECEDING_CONTEXT_EVIDENCE")
     return sorted(errors)
 
 
@@ -146,7 +152,15 @@ def model_input(interaction: dict) -> dict:
     }
 
 
-def work_claim(ledger, claim: dict, provider, *, max_attempts: int, cloud: bool = False) -> str:
+def work_claim(
+    ledger,
+    claim: dict,
+    provider,
+    *,
+    max_attempts: int,
+    cloud: bool = False,
+    aliases: dict | None = None,
+) -> str:
     value = claim["payload"] if cloud else claim
     interaction = model_input(value["input"])
     try:
@@ -166,6 +180,9 @@ def work_claim(ledger, claim: dict, provider, *, max_attempts: int, cloud: bool 
             "delay": min(60, 2 ** value["attempts"]) if errors else 0,
         }
         if cloud:
+            value["normalized_labels"] = (
+                normalize_labels(response.candidate, aliases) if not errors and aliases else None
+            )
             value.setdefault("candidate_attempts", []).append(
                 {
                     "attempt": value["attempts"],

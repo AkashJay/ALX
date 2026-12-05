@@ -361,3 +361,21 @@ small mock run, explicit hosted-model/content configuration, three live requests
 label/evidence inspection, then remaining sample and zero-call replay. Default max_calls=3,
 allow_live_content=false. Single orchestrator; bounded POC scans and simplified regex PII
 minimization, not production-scale/privacy completeness. No commits or pushes this turn.
+
+## M4 live subset and semantic refinement
+User reported interaction stage 77 observed/eligible, 0 excluded, bridge count 154 and
+77 PENDING requests. After installing missing openai SDK, hosted enrichment made 3 calls:
+3 VALIDATED, attempts=1, validation_reasons=[]. User supplied the three candidates. They
+used bounded earlier context, left unexpressed outcomes null, but mixed assistant invitation/
+instruction/user continuation for follow_up_present and varied equivalent equipment/topics.
+M4 full live acceptance therefore remains pending; paused further sample inference.
+
+Implemented v2 prompt/current-user+context follow-up evidence checks, chat_labels.py and
+explicit chat_label_aliases.yaml. Original candidates/evidence retained; normalized label
+projection adds raw/canonical/mapped plus revision. Unmapped and null remain unchanged.
+Provenance includes v2 policy/prompt and full alias hash; new request identities supersede
+old ones on interactions rebuild. No automatic old-result overwrite or Gold change.
+Validation: 177 tests passed, targeted Ruff and mypy passed. Three new tests cover follow-up
+role/context checks, normalization/raw/unknown preservation and v2 provenance. No model calls,
+commits/pushes or cloud execution during this refinement. Next live gate is a new three-call
+subset after publication/install/rebuild, with inspection of normalized labels and evidence.

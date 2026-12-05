@@ -136,3 +136,12 @@ Databricks content sending requires runtime opt-in; default mock makes no remote
 Existing Azure/legacy enrichment remains unchanged. Single orchestrator/initial registration
 required for this POC. No claim of exactly-once remote billing. Dashboard code deferred to
 its own dashboards/ folder and Gold milestone.
+
+## ADR-017 — Follow-up semantics and explicit demo label aliases
+Live M4 subset exposed ambiguous follow_up_present and synonymous model labels. Define
+follow-up as current-user continuation with preceding-context evidence, not an assistant
+invitation/instruction. Preserve raw candidate and exact source evidence; publish separate
+versioned canonical topic/equipment labels using explicit full-label aliases only. Unknown
+labels are not forced into demo categories. Include alias content hash in request provenance
+alongside v2 prompt/evidence policy to prevent stale semantic reuse; supersede old requests
+without deleting their audit history. Gold grouping will consume canonical labels later.

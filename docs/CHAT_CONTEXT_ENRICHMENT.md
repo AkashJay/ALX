@@ -104,3 +104,31 @@ requests, inspect statuses, then opt into live provider with explicit model revi
 approved content handling. Rebuild requests for that provider and run 3 calls; inspect
 excerpts and labels. Only then increase call budget for remaining sample and verify replay.
 M4 is not complete until those live checks and coverage/replay results are recorded.
+
+## Live subset findings and v2 refinement
+User confirmed 77 eligible turns, 154 bridge links and 77 pending requests in Databricks.
+Three hosted GPT OSS 120B requests validated on their first attempts. Inspection showed
+inconsistent equipment/topic labels and ambiguous follow_up_present usage (assistant
+invitation, instruction and user continuation mixed together). No full-sample inference
+was authorized/executed during this refinement.
+
+Active prompt is now chat_context_v2.md; evidence policy chat-evidence-v2. follow_up_present
+means a CURRENT USER continuation of an earlier exchange, with both current-user and
+preceding-context excerpts required for true. Assistant invitations/instructions alone
+are rejected. Initial turns without context should be null. This remains a model
+interpretation, not a semantic guarantee from string-match validation. Navigation requests
+should prefer procedure_navigation rather than treating every procedural turn as installation.
+
+chat_label_aliases.yaml contains explicitly curated demo equipment/topic aliases, matched
+by trimmed casefolded full label. No substring/fuzzy merging or default equipment assignment.
+The raw validated candidate and its evidence remain unchanged. normalized_labels_json on
+chat_enrichment_status exposes raw/canonical/mapped fields and alias revision only for
+validated requests. Unmapped values remain original; null remains null. Future Gold must
+use this canonical projection for grouping while retaining provenance and mapping coverage.
+
+Prompt/policy and full alias mapping hash participate in request identity; rerunning the
+interactions stage supersedes old identities and prepares new requests. This conservative
+POC reruns inference for alias changes too; a later normalization-only migration could
+avoid that cost. Keep max_calls=3 for the next validation. Never delete previous requests.
+Pull/install/restart/reload configuration, rebuild interactions, then run three calls and
+inspect current-user/context evidence plus normalized_labels_json. No Bronze/Silver rerun.

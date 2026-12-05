@@ -18,6 +18,7 @@ from equiprag_system2.pipelines.llm_enrichment.chat_context import (
     MockChatProvider,
     work_claim,
 )
+from equiprag_system2.pipelines.llm_enrichment.chat_labels import load_aliases
 from equiprag_system2.pipelines.llm_enrichment.delta_ledger import DeltaLedger
 from equiprag_system2.pipelines.llm_enrichment.providers import (
     DatabricksProvider,
@@ -116,7 +117,7 @@ def source_snapshot(spark, cfg):
 
 
 def provenance(root, cfg):
-    prompt = (root / "prompts/chat_context_v1.md").read_text()
+    prompt = (root / "prompts/chat_context_v2.md").read_text()
     return {
         "provider": cfg.provider,
         "endpoint": cfg.endpoint,
@@ -125,7 +126,8 @@ def provenance(root, cfg):
         "prompt_hash": digest(prompt),
         "schema_hash": digest(Candidate.model_json_schema()),
         "taxonomy_revision": "chat-intents-v1",
-        "policy_revision": "chat-evidence-v1",
+        "policy_revision": "chat-evidence-v2",
+        "label_alias_hash": digest(load_aliases(root)),
         "context_turns": cfg.context_turns,
         "max_output_tokens": cfg.max_output_tokens,
         "max_context_chars": cfg.max_context_chars,
@@ -158,7 +160,9 @@ def install_views(spark, store, cfg):
         "cast(get_json_object(r.payload,'$.attempts') as int) AS attempts,"
         "get_json_object(r.payload,'$.validation') AS validation_reasons,"
         "CASE WHEN get_json_object(r.payload,'$.status')='VALIDATED' THEN "
-        "get_json_object(r.payload,'$.candidate') END AS validated_candidate_json "
+        "get_json_object(r.payload,'$.candidate') END AS validated_candidate_json, "
+        "CASE WHEN get_json_object(r.payload,'$.status')='VALIDATED' THEN "
+        "get_json_object(r.payload,'$.normalized_labels') END AS normalized_labels_json "
         f"FROM {prefix}.chat_interaction_observations i LEFT JOIN {store.name('requests')} r ON i.request_key=r.key"
     )
 
@@ -237,7 +241,14 @@ def execute(
         claim = ledger.claim(row, cfg.max_attempts, 180)
         if not claim:
             continue
-        status = work_claim(ledger, claim, provider, max_attempts=cfg.max_attempts, cloud=True)
+        status = work_claim(
+            ledger,
+            claim,
+            provider,
+            max_attempts=cfg.max_attempts,
+            cloud=True,
+            aliases=load_aliases(root),
+        )
         counts[status] = counts.get(status, 0) + 1
         calls += 1
         if calls < cfg.max_calls:
