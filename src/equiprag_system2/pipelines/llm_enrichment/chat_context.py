@@ -1,5 +1,6 @@
 """Strict contextual signals, evidence validation and bounded fenced execution."""
 
+import re
 import time
 from typing import Literal
 
@@ -65,6 +66,25 @@ class Candidate(BaseModel):
     evidence: list[Evidence]
 
 
+def acknowledgement_only(text: str) -> bool:
+    """Conservative English POC guard, not a general sentiment classifier.
+
+    Match complete acknowledgement/navigation excerpts only. Other text is left to
+    the evidence-backed model; never rewrite its candidate silently.
+    """
+    text = re.sub(r"[^\w\s']", " ", text.casefold().replace("’", "'"))
+    text = " ".join(text.split())
+    acknowledgement = r"(?:yes|yeah|yep|ok|okay|sure|thanks|thank you|great|ready|done)"
+    navigation = (
+        r"(?:let's|let us|please) (?:start|begin|continue|proceed)"
+        r"(?: with (?:phase|step) (?:one|two|three|four|five|[0-9]+))?"
+        r"|what's next|what is next|next(?: step)?"
+    )
+    return bool(
+        text and re.fullmatch(r"(?:(?:" + acknowledgement + "|" + navigation + r")(?: |$))+", text)
+    )
+
+
 def validate(candidate: dict, interaction: dict) -> list[str]:
     try:
         parsed = Candidate.model_validate(candidate).model_dump()
@@ -89,6 +109,19 @@ def validate(candidate: dict, interaction: dict) -> list[str]:
         refs = evidence.get(field, [])
         if not refs:
             errors.add("MISSING_CLAIM_EVIDENCE:" + field)
+        if field == "intent" and not any(
+            e["message_id"] in current and m["role"] == "user" for e, m in refs
+        ):
+            errors.add("CURRENT_USER_INTENT_EVIDENCE_REQUIRED")
+        if field == "positive_feedback" and value is True:
+            user_refs = [
+                (e, m) for e, m in refs if e["message_id"] in current and m["role"] == "user"
+            ]
+            if user_refs and all(
+                acknowledgement_only(e["excerpt"]) or acknowledgement_only(m["content"])
+                for e, m in user_refs
+            ):
+                errors.add("ACKNOWLEDGEMENT_IS_NOT_POSITIVE_FEEDBACK")
         if field in SIGNALS:
             # Signals concern THIS turn, not an earlier success copied onto all later turns.
             current_refs = [(e, m) for e, m in refs if e["message_id"] in current]

@@ -132,3 +132,20 @@ POC reruns inference for alias changes too; a later normalization-only migration
 avoid that cost. Keep max_calls=3 for the next validation. Never delete previous requests.
 Pull/install/restart/reload configuration, rebuild interactions, then run three calls and
 inspect current-user/context evidence plus normalized_labels_json. No Bronze/Silver rerun.
+
+## v3 feedback/intent refinement (2026-12-05)
+The user confirmed all three v2 normalized equipment/topic labels mapped consistently,
+with original labels retained. Follow-up evidence improved, but turn 2 classified agreement
+to start phase one as positive feedback and cited earlier context for installation intent.
+
+Active prompt: chat_context_v3.md; evidence policy: chat-evidence-v3. Positive feedback
+requires an explicit evaluation of the assistance, not politeness/readiness/step completion.
+Unexpressed feedback remains null. Intent now requires exact CURRENT USER evidence.
+A conservative English full-excerpt/message guard rejects known acknowledgement/navigation-
+only positive claims (e.g. yes, thanks, let's start, done/what's next). Mixed explicit appraisal
+plus navigation is allowed when the evidence quotes the appraisal. The guard is deliberately
+narrow: it is not comprehensive sentiment analysis, does not guarantee negation/sarcasm or
+multilingual correctness, and does not silently rewrite candidates. Invalid candidates use
+the existing bounded retry/validation-failure path. Semantic interpretation still requires
+live subset inspection. Alias mapping unchanged; no new model calls performed locally.
+Prompt/policy revision changes request identity, preserving v2 history on reconciliation.

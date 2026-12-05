@@ -379,3 +379,17 @@ Validation: 177 tests passed, targeted Ruff and mypy passed. Three new tests cov
 role/context checks, normalization/raw/unknown preservation and v2 provenance. No model calls,
 commits/pushes or cloud execution during this refinement. Next live gate is a new three-call
 subset after publication/install/rebuild, with inspection of normalized labels and evidence.
+
+## 2026-12-05 — M4 v2 inspection and v3 feedback correction
+User reported v2 rebuild 77/77/0 and 3 live calls all VALIDATED. Normalized labels confirmed
+consistent Wiesheu steam reducer / Steam reducer installation grouping across the three
+results. Follow-up now cites current user plus preceding context. Remaining semantic error:
+readiness to start phase one labelled positive_feedback=true, intent supported only by an
+earlier installation question. Full-sample execution remains paused.
+Added chat_context_v3 prompt, chat-evidence-v3 provenance, current-user intent evidence check,
+and narrow English acknowledgement/navigation-only positive-feedback rejection. Explicit
+appraisals with navigation retained when appraisal evidence is supplied. No claims of general
+semantic/negation/multilingual validation. Invalid outputs retry via existing mechanism;
+no silent data correction. Tests: 180 passed; targeted Ruff and mypy passed. Three added
+regression tests cover acknowledgements, mixed appraisal and current intent. No live calls,
+commit or push. Next gate: publish/install/rebuild and inspect three v3 live requests.

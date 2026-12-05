@@ -335,7 +335,7 @@ def test_aliases_preserve_raw_unknown_and_null():
     assert other["topic"]["canonical"] is None
 
 
-def test_v2_provenance_tracks_alias_changes(tmp_path):
+def test_current_provenance_tracks_alias_changes(tmp_path):
     from equiprag_system2.pipelines.llm_enrichment.chat_labels import load_aliases
 
     root = Path(__file__).resolve().parents[2]
@@ -343,6 +343,69 @@ def test_v2_provenance_tracks_alias_changes(tmp_path):
     value, prompt = provenance(root, cfg)
     from equiprag_system2.common.state import digest
 
-    assert value["policy_revision"] == "chat-evidence-v2"
+    assert value["policy_revision"] == "chat-evidence-v3"
     assert value["label_alias_hash"] == digest(load_aliases(root))
     assert "CURRENT USER continuation" in prompt
+
+
+def test_acknowledgement_is_not_positive_feedback():
+    from equiprag_system2.pipelines.llm_enrichment.chat_context import acknowledgement_only
+
+    phrases = [
+        "Yeah, let's start with phase one.",
+        "Okay, done. What's next?",
+        "YES",
+        "Thanks!",
+        "Let's continue.",
+        "Great",
+        "Please start with step 2",
+    ]
+    for phrase in phrases:
+        assert acknowledgement_only(phrase)
+        interaction = build_chat_interactions(silver(1))["interactions"][0]
+        interaction["messages"][0]["content"] = phrase
+        c = candidate()
+        c["positive_feedback"] = True
+        c["evidence"] = [
+            {
+                "claim": "positive_feedback",
+                "message_id": interaction["current_message_ids"][0],
+                "excerpt": phrase,
+            }
+        ]
+        assert "ACKNOWLEDGEMENT_IS_NOT_POSITIVE_FEEDBACK" in validate(c, interaction)
+        c["positive_feedback"] = None
+        c["evidence"] = []
+        assert validate(c, interaction) == []
+
+
+def test_explicit_appraisal_with_navigation_is_retained():
+    i = build_chat_interactions(silver(1))["interactions"][0]
+    i["messages"][0]["content"] = "Your explanation was helpful. Let's continue."
+    c = candidate()
+    c["positive_feedback"] = True
+    c["evidence"] = [
+        {
+            "claim": "positive_feedback",
+            "message_id": i["current_message_ids"][0],
+            "excerpt": "Your explanation was helpful.",
+        }
+    ]
+    assert validate(c, i) == []
+    c["evidence"][0]["excerpt"] = "Let's continue."
+    assert "ACKNOWLEDGEMENT_IS_NOT_POSITIVE_FEEDBACK" in validate(c, i)
+
+
+def test_intent_needs_current_user_evidence():
+    i = build_chat_interactions(silver(2))["interactions"][1]
+    c = candidate()
+    c["intent"] = "installation"
+    c["evidence"] = [
+        {"claim": "intent", "message_id": i["context_message_ids"][0], "excerpt": "synthetic pump"}
+    ]
+    assert "CURRENT_USER_INTENT_EVIDENCE_REQUIRED" in validate(c, i)
+    c["intent"] = "procedure_navigation"
+    c["evidence"] = [
+        {"claim": "intent", "message_id": i["current_message_ids"][0], "excerpt": "next"}
+    ]
+    assert validate(c, i) == []

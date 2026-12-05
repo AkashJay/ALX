@@ -117,7 +117,7 @@ def source_snapshot(spark, cfg):
 
 
 def provenance(root, cfg):
-    prompt = (root / "prompts/chat_context_v2.md").read_text()
+    prompt = (root / "prompts/chat_context_v3.md").read_text()
     return {
         "provider": cfg.provider,
         "endpoint": cfg.endpoint,
@@ -126,7 +126,7 @@ def provenance(root, cfg):
         "prompt_hash": digest(prompt),
         "schema_hash": digest(Candidate.model_json_schema()),
         "taxonomy_revision": "chat-intents-v1",
-        "policy_revision": "chat-evidence-v2",
+        "policy_revision": "chat-evidence-v3",
         "label_alias_hash": digest(load_aliases(root)),
         "context_turns": cfg.context_turns,
         "max_output_tokens": cfg.max_output_tokens,

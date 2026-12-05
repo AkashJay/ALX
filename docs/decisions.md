@@ -145,3 +145,10 @@ versioned canonical topic/equipment labels using explicit full-label aliases onl
 labels are not forced into demo categories. Include alias content hash in request provenance
 alongside v2 prompt/evidence policy to prevent stale semantic reuse; supersede old requests
 without deleting their audit history. Gold grouping will consume canonical labels later.
+
+## ADR-018 — Explicit assistance feedback and current-user intent
+After v2 live inspection, agreement/readiness cannot count as positive feedback. Add v3
+prompt definitions and a conservative English acknowledgement-only rejection guard, not
+a general sentiment classifier or silent label rewrite. Require current-user intent evidence
+rather than inherited topic alone. Preserve null for unexpressed feedback and raw candidates
+for audit; use existing bounded retries on invalid results. No change to label alias rules.
