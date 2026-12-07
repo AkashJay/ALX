@@ -163,3 +163,11 @@ Outcome-label totals remain unknown until implemented and validated; do not fabr
 
 At each gate explain results, give ONE Databricks action and wait for output. Do not commit,
 push or deploy without user request. Do not treat completion of this spec as completed code.
+
+### M4 v4 KPI clarification (2026-12-07)
+Report user clarification and assistant clarification separately. Report user-reported
+step completion separately from user-reported overall goal resolution. These are nullable
+candidate interpretations with role-specific source evidence; no verified execution claim.
+resolution_scope distinguishes individual_step from overall_goal, and overall resolution
+requires the latter. Scope itself is model-interpreted; validation is not semantic proof.
+All Gold/dashboard coverage must use the active version, not mix superseded v3 results.

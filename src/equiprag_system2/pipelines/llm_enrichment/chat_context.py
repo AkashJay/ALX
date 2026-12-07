@@ -1,5 +1,6 @@
 """Strict contextual signals, evidence validation and bounded fenced execution."""
 
+import json
 import re
 import time
 from typing import Literal
@@ -15,7 +16,9 @@ SIGNALS = (
     "resolution_confirmed",
     "user_correction",
     "repeated_unmet_request",
-    "clarification_requested",
+    "user_clarification_requested",
+    "assistant_clarification_requested",
+    "step_completed",
     "follow_up_present",
 )
 LABELS = ("topic", "intent", "equipment", "reported_symptom")
@@ -33,7 +36,9 @@ class Evidence(BaseModel):
         "resolution_confirmed",
         "user_correction",
         "repeated_unmet_request",
-        "clarification_requested",
+        "user_clarification_requested",
+        "assistant_clarification_requested",
+        "step_completed",
         "follow_up_present",
     ]
     message_id: str = Field(min_length=1)
@@ -61,7 +66,10 @@ class Candidate(BaseModel):
     resolution_confirmed: bool | None
     user_correction: bool | None
     repeated_unmet_request: bool | None
-    clarification_requested: bool | None
+    user_clarification_requested: bool | None
+    assistant_clarification_requested: bool | None
+    step_completed: bool | None
+    resolution_scope: Literal["individual_step", "overall_goal"] | None
     follow_up_present: bool | None
     evidence: list[Evidence]
 
@@ -100,6 +108,8 @@ def validate(candidate: dict, interaction: dict) -> list[str]:
             errors.add("INVALID_SOURCE_EVIDENCE")
             continue
         evidence.setdefault(item["claim"], []).append((item, message))
+    if parsed["resolution_confirmed"] is True and parsed["resolution_scope"] != "overall_goal":
+        errors.add("OVERALL_RESOLUTION_SCOPE_REQUIRED")
     for field in (*LABELS, *SIGNALS):
         value = parsed[field]
         if value is None:
@@ -131,12 +141,14 @@ def validate(candidate: dict, interaction: dict) -> list[str]:
                 "positive_feedback",
                 "negative_feedback",
                 "resolution_confirmed",
+                "user_clarification_requested",
+                "step_completed",
                 "user_correction",
                 "repeated_unmet_request",
                 "follow_up_present",
             ) and not any(m["role"] == "user" for _, m in current_refs):
                 errors.add("USER_EVIDENCE_REQUIRED:" + field)
-            if field == "clarification_requested" and not any(
+            if field == "assistant_clarification_requested" and not any(
                 m["role"] == "assistant" for _, m in current_refs
             ):
                 errors.add("ASSISTANT_EVIDENCE_REQUIRED:" + field)
@@ -162,6 +174,7 @@ class MockChatProvider:
     def generate(self, interaction):
         self.calls += 1
         result: dict = {name: None for name in (*LABELS, *SIGNALS)}
+        result["resolution_scope"] = None
         result["evidence"] = []
         for m in interaction["messages"]:
             if m["role"] == "user" and "synthetic pump" in m["content"]:
@@ -185,6 +198,30 @@ def model_input(interaction: dict) -> dict:
     }
 
 
+def corrective_input(value: dict, interaction: dict) -> dict:
+    """Bound retry context; never use previous model output as source evidence."""
+    candidate, errors = value.get("candidate"), value.get("validation")
+    if isinstance(candidate, str):
+        candidate = json.loads(candidate)
+    if isinstance(errors, str):
+        errors = json.loads(errors)
+    if not candidate or not errors:
+        return interaction
+    serialized = json.dumps(candidate, ensure_ascii=False)
+    # Reuse source minimization on generated text, which may echo sensitive data.
+    sanitized = minimize(
+        {
+            "interaction_id": "retry",
+            "messages": [{"message_id": "retry", "role": "assistant", "content": serialized}],
+        }
+    )["messages"][0]["content"]
+    feedback = {
+        "validation_errors": errors[:32],
+        "previous_candidate_json": sanitized if len(sanitized) <= 12000 else None,
+    }
+    return {**interaction, "correction_context": feedback}
+
+
 def work_claim(
     ledger,
     claim: dict,
@@ -197,7 +234,7 @@ def work_claim(
     value = claim["payload"] if cloud else claim
     interaction = model_input(value["input"])
     try:
-        response = provider.generate(interaction)
+        response = provider.generate(corrective_input(value, interaction))
         errors = validate(response.candidate, interaction)
         status = (
             "VALIDATED"

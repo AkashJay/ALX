@@ -149,3 +149,28 @@ multilingual correctness, and does not silently rewrite candidates. Invalid cand
 the existing bounded retry/validation-failure path. Semantic interpretation still requires
 live subset inspection. Alias mapping unchanged; no new model calls performed locally.
 Prompt/policy revision changes request identity, preserving v2 history on reconciliation.
+
+## Active v4 signal contract and corrective retries (2026-12-07)
+Supersedes v1–v3 definitions above. Active prompt chat_context_v4.md and policy
+chat-evidence-v4. clarification_requested is replaced by user_clarification_requested
+(current-user evidence) and assistant_clarification_requested (current-assistant evidence).
+User confusion/repetition requests are useful signals, not automatically negative feedback.
+An assistant offer to show a diagram or advance is not a request for missing information.
+step_completed is an explicit current-user report of an individual step, not verified work.
+resolution_scope is nullable individual_step/overall_goal; resolution_confirmed=true requires
+overall_goal. Prompt examples distinguish local step progress from overall resolution.
+This consistency check does not prove semantic entailment: the model can still incorrectly
+label scope overall_goal. Inspect representative outputs, including validated outcomes,
+before interpreting KPI values. No technical correctness or physical success guarantee.
+
+On validation failure, the next attempt receives correction_context with the prior candidate
+and validator errors. It is untrusted data, not source evidence. Generated text is minimized
+again, candidate context is omitted above 12,000 characters, errors capped at 32. Original
+message evidence remains the sole validation authority. Provider errors without a candidate
+receive no fabricated correction. Existing backoff, attempt caps, leases and audit remain.
+
+Migration: pull/install/restart after user publication; keep existing source/config/model.
+Rebuild interactions to create v4 identities for ALL 77 eligible turns and supersede v3
+identities without deleting their audit history. Run max_calls=3 and inspect new fields,
+then expand only after live review. Do not simply retry the 16 v3 failures. No Bronze/Silver
+rerun needed. No v4 live execution has been performed by this local implementation.

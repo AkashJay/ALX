@@ -393,3 +393,25 @@ semantic/negation/multilingual validation. Invalid outputs retry via existing me
 no silent data correction. Tests: 180 passed; targeted Ruff and mypy passed. Three added
 regression tests cover acknowledgements, mixed appraisal and current intent. No live calls,
 commit or push. Next gate: publish/install/rebuild and inspect three v3 live requests.
+
+## 2026-12-07 — M4 v4 clarification/progress contract and corrective retries
+User-reported v3 live run: 77 calls initially yielded 48 validated/29 retryable; second
+attempt yielded 13 additional validated, leaving 61 validated/16 retryable. This is validator
+coverage, not semantic accuracy. Inspected four diagnostic rows: turn 5 transient provider
+error, turn 9 user clarification conflicting with assistant-only contract, turn 31 missing
+claim-specific preceding evidence, turn 37 wrong-role intent plus step/overall ambiguity.
+Actual source excerpts/IDs are not added as repository fixtures.
+
+Implemented ADR-019, versioned v4 prompt/policy and strict schema: separate clarification
+actors, user-reported step completion and explicit resolution scope with consistency check.
+Bounded minimized corrective candidate/errors are sent on validation retries. No silent
+candidate rewriting. Existing history, fencing, attempt caps and supersession retained.
+Added synthetic regression tests for role separation, step/overall scope, corrective retries,
+context bounds/minimization and schema synchronization. Thin notebook unchanged.
+
+Validation: `.venv/bin/pytest -q` — 184 passed; targeted Ruff check/format and mypy for
+chat_context.py/chat_manual.py passed. No v4 live Databricks or LLM validation performed.
+M4 remains open: publish by user request, reinstall, rebuild identities for all 77 turns,
+validate three calls, inspect semantics, expand coverage, and verify unchanged replay.
+Scope is model-interpreted: a false overall_goal label can pass consistency validation;
+exact quotations still do not establish entailment. Gold/dashboard implementation pending.

@@ -152,3 +152,15 @@ prompt definitions and a conservative English acknowledgement-only rejection gua
 a general sentiment classifier or silent label rewrite. Require current-user intent evidence
 rather than inherited topic alone. Preserve null for unexpressed feedback and raw candidates
 for audit; use existing bounded retries on invalid results. No change to label alias rules.
+
+## ADR-019 — Separate clarification actors, resolution scope and corrective retries
+User-approved M4 refinement (2026-12-07). Replace ambiguous clarification_requested
+in the actual-chat v4 schema with user_clarification_requested and
+assistant_clarification_requested. Add step_completed (user-reported) and resolution_scope
+(individual_step or overall_goal, nullable). resolution_confirmed=true requires overall_goal;
+step completion alone must not imply overall success. These remain model interpretations,
+not semantic or physical verification. Legacy synthetic contracts are unchanged.
+Retries receive bounded minimized prior candidate/errors as untrusted correction context;
+source messages remain the only evidence authority. Version prompt/schema/policy, supersede
+old requests without deleting audit history; revalidation of all 77 turns is required,
+not merely the remaining 16. No automatic live calls or manual approval workflow.

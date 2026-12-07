@@ -14,7 +14,9 @@
             "resolution_confirmed",
             "user_correction",
             "repeated_unmet_request",
-            "clarification_requested",
+            "user_clarification_requested",
+            "assistant_clarification_requested",
+            "step_completed",
             "follow_up_present"
           ],
           "title": "Claim",
@@ -149,7 +151,7 @@
       ],
       "title": "Repeated Unmet Request"
     },
-    "clarification_requested": {
+    "user_clarification_requested": {
       "anyOf": [
         {
           "type": "boolean"
@@ -158,7 +160,44 @@
           "type": "null"
         }
       ],
-      "title": "Clarification Requested"
+      "title": "User Clarification Requested"
+    },
+    "assistant_clarification_requested": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Assistant Clarification Requested"
+    },
+    "step_completed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Step Completed"
+    },
+    "resolution_scope": {
+      "anyOf": [
+        {
+          "enum": [
+            "individual_step",
+            "overall_goal"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Resolution Scope"
     },
     "follow_up_present": {
       "anyOf": [
@@ -189,7 +228,10 @@
     "resolution_confirmed",
     "user_correction",
     "repeated_unmet_request",
-    "clarification_requested",
+    "user_clarification_requested",
+    "assistant_clarification_requested",
+    "step_completed",
+    "resolution_scope",
     "follow_up_present",
     "evidence"
   ],

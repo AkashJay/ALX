@@ -36,7 +36,7 @@ def silver(turns=3):
 
 
 def candidate():
-    return {**{k: None for k in (*LABELS, *SIGNALS)}, "evidence": []}
+    return {**{k: None for k in (*LABELS, *SIGNALS)}, "evidence": [], "resolution_scope": None}
 
 
 def test_context_past_only_and_window():
@@ -343,7 +343,7 @@ def test_current_provenance_tracks_alias_changes(tmp_path):
     value, prompt = provenance(root, cfg)
     from equiprag_system2.common.state import digest
 
-    assert value["policy_revision"] == "chat-evidence-v3"
+    assert value["policy_revision"] == "chat-evidence-v4"
     assert value["label_alias_hash"] == digest(load_aliases(root))
     assert "CURRENT USER continuation" in prompt
 
@@ -409,3 +409,100 @@ def test_intent_needs_current_user_evidence():
         {"claim": "intent", "message_id": i["current_message_ids"][0], "excerpt": "next"}
     ]
     assert validate(c, i) == []
+
+
+def test_clarification_actors_and_step_scope():
+    i = build_chat_interactions(silver(1))["interactions"][0]
+    user, assistant = i["messages"]
+    user["content"] = "What is a retaining sleeve?"
+    assistant["content"] = "Which model do you have?"
+    c = candidate()
+    for field, message in [
+        ("user_clarification_requested", user),
+        ("assistant_clarification_requested", assistant),
+    ]:
+        c[field] = True
+        c["evidence"].append(
+            dict(claim=field, message_id=message["message_id"], excerpt=message["content"])
+        )
+    assert validate(c, i) == []
+    c["evidence"][1].update(message_id=user["message_id"], excerpt=user["content"])
+    assert "ASSISTANT_EVIDENCE_REQUIRED:assistant_clarification_requested" in validate(c, i)
+    c = candidate()
+    user["content"] = "The sleeve is seated. Done."
+    c.update(step_completed=True, resolution_scope="individual_step")
+    c["evidence"] = [
+        dict(claim="step_completed", message_id=user["message_id"], excerpt=user["content"])
+    ]
+    assert validate(c, i) == []
+    c["resolution_confirmed"] = True
+    c["evidence"].append(
+        dict(claim="resolution_confirmed", message_id=user["message_id"], excerpt=user["content"])
+    )
+    assert "OVERALL_RESOLUTION_SCOPE_REQUIRED" in validate(c, i)
+    user["content"] = "The entire installation is finished and the leak is resolved."
+    c = candidate()
+    c.update(resolution_confirmed=True, resolution_scope="overall_goal")
+    c["evidence"] = [
+        dict(claim="resolution_confirmed", message_id=user["message_id"], excerpt=user["content"])
+    ]
+    assert validate(c, i) == []
+
+
+def test_retry_receives_correction_and_preserves_attempts(tmp_path):
+    from equiprag_system2.pipelines.llm_enrichment.chat_context import work_claim
+    from equiprag_system2.pipelines.llm_enrichment.providers import Response
+
+    class Repair:
+        def __init__(self):
+            self.inputs = []
+
+        def generate(self, value):
+            self.inputs.append(value)
+            c = candidate()
+            if len(self.inputs) == 1:
+                c["topic"] = "unsupported"
+            return Response(c)
+
+    state = State(tmp_path / "correction.sqlite")
+    ledger = Ledger(state)
+    ledger.reconcile(build_chat_interactions(silver(1))["interactions"], {"v": 4})
+    provider = Repair()
+    assert work_claim(ledger, ledger.claim(3, 180), provider, max_attempts=3) == "RETRYABLE_FAILED"
+    state.db.execute("UPDATE requests SET next_attempt=0")
+    state.db.commit()
+    assert work_claim(ledger, ledger.claim(3, 180), provider, max_attempts=3) == "VALIDATED"
+    assert "correction_context" not in provider.inputs[0]
+    feedback = provider.inputs[1]["correction_context"]
+    assert feedback["validation_errors"] == ["MISSING_CLAIM_EVIDENCE:topic"]
+    assert json.loads(feedback["previous_candidate_json"])["topic"] == "unsupported"
+    assert provider.inputs[0]["messages"] == provider.inputs[1]["messages"]
+    assert state.db.execute("SELECT count(*) FROM snapshots").fetchone()[0] == 2
+    state.close()
+
+
+def test_correction_is_bounded_minimized_and_provider_errors_have_no_fake_evidence():
+    from equiprag_system2.pipelines.llm_enrichment.chat_context import corrective_input
+
+    interaction = model_input(build_chat_interactions(silver(1))["interactions"][0])
+    value = {
+        "candidate": {"topic": "test@example.org password=secret"},
+        "validation": ["MISSING_CLAIM_EVIDENCE:topic"],
+    }
+    output = corrective_input(value, interaction)
+    assert "test@example.org" not in str(output)
+    assert "password=secret" not in str(output)
+    value["candidate"] = {"topic": "x" * 12001}
+    assert (
+        corrective_input(value, interaction)["correction_context"]["previous_candidate_json"]
+        is None
+    )
+    assert corrective_input({"candidate": None, "validation": None}, interaction) == interaction
+
+
+def test_schema_contract_matches_runtime_v4():
+    root = Path(__file__).resolve().parents[2]
+    assert (
+        json.loads((root / "pipelines/llm_enrichment/chat_context.schema.json").read_text())
+        == Candidate.model_json_schema()
+    )
