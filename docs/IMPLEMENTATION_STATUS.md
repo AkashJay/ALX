@@ -415,3 +415,26 @@ M4 remains open: publish by user request, reinstall, rebuild identities for all 
 validate three calls, inspect semantics, expand coverage, and verify unchanged replay.
 Scope is model-interpreted: a false overall_goal label can pass consistency validation;
 exact quotations still do not establish entailment. Gold/dashboard implementation pending.
+
+## 2026-12-07 — M4 v5 incomplete responses and evidence hygiene
+User confirmed clean-installed v4 runtime (new fields and corrective retries). First three
+validated; remaining 74 yielded 41 validated, 22 retryable, 11 permanent INCOMPLETE_RESPONSE.
+Totals: 44 validated/22 retryable/11 permanent. Old diagnostics did not retain finish reason;
+output-token exhaustion is suspected, not established. Initial mixed installed module was
+corrected by clean temporary package build; future live steps must verify loaded code.
+
+Implemented explicit length-finish bounded retries (existing max_attempts/backoff), terminal
+refusal/content_filter and unsupported finish handling. ProviderError carries allowlisted
+finish reason, basic token counts and sanitized request ID; actual-chat worker preserves
+provider_failures per cloud request, or provider_failure snapshots locally. No partial body
+or refusal text is persisted. Shared provider behavior also applies to legacy callers;
+new detailed failure persistence is in the actual-chat worker only.
+
+V5 prompt/schema/policy caps evidence at 32 entries, rejects identical duplicate evidence
+and evidence attached to null claims. No automatic token growth, reset of terminal rows or
+live calls. New version requires rebuilding all request identities, preserving old history.
+Validation: 191 pytest tests passed; targeted Ruff format/check and mypy passed. Added tests
+for truncation retry exhaustion, diagnostics persistence/privacy, refusal, unsupported finish,
+evidence caps/duplicates/null claims. No v5 cloud validation. M4 remains open; publish only
+on user instruction, clean-install/restart/verify, rebuild, run three calls and inspect before
+expanding. Structural validation still does not establish semantic correctness.

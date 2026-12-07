@@ -164,3 +164,11 @@ Retries receive bounded minimized prior candidate/errors as untrusted correction
 source messages remain the only evidence authority. Version prompt/schema/policy, supersede
 old requests without deleting audit history; revalidation of all 77 turns is required,
 not merely the remaining 16. No automatic live calls or manual approval workflow.
+
+## ADR-020 — Bounded truncation retry and evidence hygiene
+Keep INCOMPLETE_RESPONSE category but retry only explicit length finish reason within
+existing attempt limits. Refusal/content_filter and unsupported finish reasons stay terminal.
+Persist allowlisted provider finish reason/token counts/request ID without response bodies.
+Version actual-chat prompt/policy to v5; cap evidence, reject duplicates and evidence for
+null claims. No automatic token-budget growth or reset of old failed requests. New provenance
+supersedes previous requests; live validation starts with three calls after publication.

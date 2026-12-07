@@ -174,3 +174,18 @@ Rebuild interactions to create v4 identities for ALL 77 eligible turns and super
 identities without deleting their audit history. Run max_calls=3 and inspect new fields,
 then expand only after live review. Do not simply retry the 16 v3 failures. No Bronze/Silver
 rerun needed. No v4 live execution has been performed by this local implementation.
+
+## Active v5 response handling and evidence hygiene
+Active prompt chat_context_v5.md, policy chat-evidence-v5. V4 signal names remain unchanged.
+Evidence list is limited to 32; duplicate (claim, message_id, excerpt) triples and evidence
+for null claims fail validation. Short excerpts and only necessary evidence are requested.
+Explicit finish_reason=length is retryable within the configured attempt budget; refusal,
+content_filter and other unsupported finish reasons remain terminal. There is no automatic
+output-token escalation. INCOMPLETE_RESPONSE without historical diagnostics cannot establish
+truncation retrospectively. New failed calls retain provider_failures entries with attempt,
+error, finish_reason, basic usage counts and sanitized provider_request_id in the restricted
+chat_requests payload. Partial generated content and refusal text are not retained.
+
+Rebuild interactions after loading v5; old request history remains, current identities change.
+Start max_calls=3 and verify loaded schema evidence maxItems=32 and policy v5 after a clean
+package install/restart. Do not reset prior terminal rows manually. Live acceptance pending.

@@ -9,10 +9,11 @@ from urllib.parse import urlsplit
 
 
 class ProviderError(Exception):
-    def __init__(self, category: str, retryable: bool = False):
+    def __init__(self, category: str, retryable: bool = False, *, diagnostics: dict | None = None):
         super().__init__(category)
         self.category = category
         self.retryable = retryable
+        self.diagnostics = diagnostics or {}
 
 
 @dataclass
@@ -128,10 +129,30 @@ class AzureProvider:
                 **{self.token_parameter: self.max_output_tokens},
             )
             choice = result.choices[0]
+            reason = choice.finish_reason
+            usage = result.usage.model_dump() if getattr(result, "usage", None) else {}
+            request_id = getattr(result, "id", None)
+            diagnostics = {
+                "finish_reason": reason
+                if reason in ("stop", "length", "content_filter", "tool_calls", "function_call")
+                else "unknown",
+                "usage": {
+                    k: v
+                    for k, v in usage.items()
+                    if k in ("prompt_tokens", "completion_tokens", "total_tokens")
+                    and type(v) is int
+                    and v >= 0
+                },
+                "provider_request_id": request_id
+                if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,200}", request_id)
+                else None,
+            }
             if getattr(choice.message, "refusal", None) or choice.finish_reason == "content_filter":
-                raise ProviderError("REFUSED")
+                raise ProviderError("REFUSED", diagnostics=diagnostics)
             if choice.finish_reason != "stop":
-                raise ProviderError("INCOMPLETE_RESPONSE")
+                raise ProviderError(
+                    "INCOMPLETE_RESPONSE", retryable=reason == "length", diagnostics=diagnostics
+                )
             content = choice.message.content
             if isinstance(content, list):
                 content = "".join(block["text"] for block in content if block.get("type") == "text")

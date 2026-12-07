@@ -71,7 +71,7 @@ class Candidate(BaseModel):
     step_completed: bool | None
     resolution_scope: Literal["individual_step", "overall_goal"] | None
     follow_up_present: bool | None
-    evidence: list[Evidence]
+    evidence: list[Evidence] = Field(max_length=32)
 
 
 def acknowledgement_only(text: str) -> bool:
@@ -102,7 +102,14 @@ def validate(candidate: dict, interaction: dict) -> list[str]:
     current = set(interaction["current_message_ids"])
     evidence: dict = {}
     errors = set()
+    seen = set()
     for item in parsed["evidence"]:
+        identity = (item["claim"], item["message_id"], item["excerpt"])
+        if identity in seen:
+            errors.add("DUPLICATE_EVIDENCE")
+        seen.add(identity)
+        if parsed[item["claim"]] is None:
+            errors.add("EVIDENCE_FOR_NULL_CLAIM:" + item["claim"])
         message = messages.get(item["message_id"])
         if not message or item["excerpt"] not in message["content"]:
             errors.add("INVALID_SOURCE_EVIDENCE")
@@ -233,6 +240,7 @@ def work_claim(
 ) -> str:
     value = claim["payload"] if cloud else claim
     interaction = model_input(value["input"])
+    failure_diagnostics = None
     try:
         response = provider.generate(corrective_input(value, interaction))
         errors = validate(response.candidate, interaction)
@@ -263,6 +271,13 @@ def work_claim(
                 }
             )
     except ProviderError as error:
+        failure_diagnostics = {
+            "attempt": value["attempts"],
+            "error": error.category,
+            **error.diagnostics,
+        }
+        if cloud:
+            value.setdefault("provider_failures", []).append(failure_diagnostics)
         status = (
             "RETRYABLE_FAILED"
             if error.retryable and value["attempts"] < max_attempts
@@ -271,6 +286,12 @@ def work_claim(
         kwargs = {"error": error.category, "delay": min(60, 2 ** value["attempts"])}
     if not ledger.finish(claim, status, **kwargs):
         return "STALE_CLAIM"
+    if not cloud and failure_diagnostics is not None:
+        with ledger.state.db:
+            ledger.state.put(
+                "provider_failure:" + claim["key"] + ":" + str(value["attempts"]),
+                failure_diagnostics,
+            )
     return status
 
 

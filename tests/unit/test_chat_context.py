@@ -343,7 +343,7 @@ def test_current_provenance_tracks_alias_changes(tmp_path):
     value, prompt = provenance(root, cfg)
     from equiprag_system2.common.state import digest
 
-    assert value["policy_revision"] == "chat-evidence-v4"
+    assert value["policy_revision"] == "chat-evidence-v5"
     assert value["label_alias_hash"] == digest(load_aliases(root))
     assert "CURRENT USER continuation" in prompt
 
@@ -506,3 +506,18 @@ def test_schema_contract_matches_runtime_v4():
         json.loads((root / "pipelines/llm_enrichment/chat_context.schema.json").read_text())
         == Candidate.model_json_schema()
     )
+
+
+def test_evidence_hygiene():
+    i = build_chat_interactions(silver(1))["interactions"][0]
+    c = candidate()
+    entry = dict(
+        claim="equipment", message_id=i["current_message_ids"][0], excerpt="synthetic pump"
+    )
+    c["evidence"] = [entry]
+    assert "EVIDENCE_FOR_NULL_CLAIM:equipment" in validate(c, i)
+    c["equipment"] = "synthetic pump"
+    c["evidence"] = [entry, entry]
+    assert "DUPLICATE_EVIDENCE" in validate(c, i)
+    c["evidence"] = [entry] * 33
+    assert validate(c, i) == ["INVALID_CANDIDATE_SCHEMA"]
