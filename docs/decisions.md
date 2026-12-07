@@ -185,3 +185,21 @@ Revalidate only current episode request keys with matching source/config; skip P
 and SUPERSEDED, use compare-and-swap, preserve attempt budget. No provider construction or
 calls. Replay of same revision/raw hash is a no-op. Failures remain visible in coverage.
 Gold/dashboard proceed with partial enrichment; no 100% coverage gate for demo activity KPIs.
+
+## ADR-022 — Actual-chat Gold snapshot and partial-enrichment demo
+Use isolated chat_* names in configured Gold schema; do not overwrite legacy synthetic
+facts. Follow M3's bounded POC publication pattern: one managed Delta snapshot row containing
+privacy-limited fact/dimension/bridge/KPI arrays, with typed SQL serving views. An atomic
+snapshot avoids inconsistent multi-table publications. These are dimensional views backed
+by Delta, not independently materialized Delta tables. Replays are content-hash idempotent.
+Reject source/episode mismatch and concurrent changes before publishing; require one writer.
+No LLM calls. Keep all observations; only validated, evidence-checked candidates populate
+enrichment facts. Preserve unknown signals and enrichment coverage. No raw transcripts,
+quotes, prompts, URLs, asset paths or original payloads in Gold. Restricted source drill-down
+remains in Silver/enrichment with existing permissions, not an automatic BI grant.
+KPI snapshots include ALL, PROJECT, DATE, PROJECT_DATE scopes. Each percentile is recomputed
+from underlying observations, not averaged. Dashboard must select exactly one scope; custom
+filters use facts and recompute. Unknown dates remain separate null buckets. Gold is a
+point-in-time snapshot; enrichment progress requires rerunning Gold. Views hide snapshots
+when upstream Silver or interaction episode changes. Operational facts remain despite LLM
+failures; no 100% enrichment gate. Large-volume distributed incremental Gold is deferred.

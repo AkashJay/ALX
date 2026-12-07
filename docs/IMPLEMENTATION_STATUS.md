@@ -464,3 +464,38 @@ dimensions and KPI views with partial enrichment. Then implement local dashboard
 reading governed Databricks tables/views. Operational counts/latency retain all observations;
 interpretation KPIs expose validated/unknown coverage. Do not spend further rounds trying
 to force every LLM request to pass. Gold/dashboard are not implemented by this cleanup change.
+
+## 2026-12-07 — M4 coverage accepted; M5 actual-chat Gold implemented locally
+User confirmed zero-call cleanup: examined 77, updated 73, recovered 15, still_invalid 4,
+unchanged 4, conflicts 0. Current live status view: VALIDATED 69, RETRYABLE_FAILED 8.
+Proceed with partial enrichment for the demo; no further inference investigations block Gold.
+
+Implemented ADR-022 and pipelines/gold_processing/chat_analytics.yaml with explicit typed
+object contracts. Pure chat_analytics.py builds privacy-limited facts, dimensions and bridges;
+chat_metrics.py computes fact-grain KPI scopes and exact percentiles; chat_manual.py performs
+bounded guarded reads, atomic idempotent Delta snapshot publication and typed serving views.
+Thin publish_chat_analytics.py notebook invokes typed config/run only. Details and deployment
+limits in docs/CHAT_ANALYTICS_GOLD.md. Legacy synthetic Gold/universal ingestion untouched.
+
+Facts: conversations, messages, all observed interactions, validated enriched interactions,
+procedure observations. Quality evaluation is empty schema only. Dimensions date/project/
+equipment/topic/intent/input mode/export stream/document. Bridges avoid context membership
+and reference fanout inflation. KPI scopes ALL/PROJECT/DATE/PROJECT_DATE; rates expose unknowns,
+validated coverage and denominators, p95 recomputed at each scope. No unrestricted raw text.
+
+Local actual-file mock structural check: 2/154/77 and 41 procedure observations; mock enriched
+77 (NOT the live 69). Reference-bearing assistant messages43, tools77, image-bearing11;
+median response2.118573 s,p958.3196774 s. Actual data not committed as tests or copied into Gold
+artifacts on disk. New synthetic tests cover partial coverage, schema fields, FK failures,
+source/provenance mismatch, raw privacy, dedup/fanout, null/false rates, cohort/activity dates,
+percentiles, config rejection, snapshot limits, replay and concurrent-source change abort.
+
+Cloud SQL/Delta execution remains pending. Facts/dimensions/KPIs are typed SQL views backed
+by a single managed Delta snapshot, not individual physical tables. Bounded driver POC,
+serialized writer; source-current guard hides stale Silver/episode publication, but later
+inference progress requires rerunning Gold. Raw drill-down remains restricted upstream.
+Dashboard implementation intentionally follows user validation of this milestone.
+
+M5 final local commands: `.venv/bin/pytest -q` — 209 passed; targeted `ruff check`
+and `mypy` on the three new Gold modules passed; `git diff --check` passed.
+No commit/push or Databricks execution performed in this development turn.

@@ -1,0 +1,247 @@
+defaults:
+  silver_schema: equiprag_silver
+  enrichment_schema: equiprag_enrichment
+  gold_schema: equiprag_gold
+  allow_writes: false
+  max_records: 10000
+  max_snapshot_bytes: 64000000
+tables:
+  fact_conversation:
+    conversation_key: string
+    project_key: string
+    date_key: string
+    message_count: bigint
+    user_message_count: bigint
+    assistant_message_count: bigint
+    observed_turn_count: bigint
+    first_observed_at: string
+    last_observed_at: string
+    observed_duration_seconds: double
+    conflicted_message_count: bigint
+  fact_message:
+    conversation_key: string
+    project_key: string
+    date_key: string
+    message_key: string
+    turn_key: string
+    role: string
+    created_at: string
+    content_chars: bigint
+    input_mode_key: string
+    first_speech_ms: double
+    citations_state: string
+    source_refs_state: string
+    tools_used_state: string
+    images_state: string
+    has_citations: boolean
+    has_source_refs: boolean
+    has_tools: boolean
+    has_images: boolean
+    source_match: string
+  fact_interaction_observation:
+    conversation_key: string
+    project_key: string
+    date_key: string
+    interaction_id: string
+    turn_index: bigint
+    created_at: string
+    eligible: boolean
+    status: string
+    source_content_hash: string
+    reasons: array<string>
+    request_key: string
+    response_latency_seconds: double
+    enrichment_status: string
+  fact_interaction:
+    conversation_key: string
+    project_key: string
+    date_key: string
+    interaction_id: string
+    request_key: string
+    source_content_hash: string
+    equipment_key: string
+    topic_key: string
+    intent_key: string
+    positive_feedback: boolean
+    negative_feedback: boolean
+    resolution_confirmed: boolean
+    user_correction: boolean
+    repeated_unmet_request: boolean
+    user_clarification_requested: boolean
+    assistant_clarification_requested: boolean
+    step_completed: boolean
+    follow_up_present: boolean
+    resolution_scope: string
+    reported_symptom: string
+    topic_mapped: boolean
+    equipment_mapped: boolean
+    validation_revision: string
+    model: string
+    model_revision: string
+    policy_revision: string
+  fact_procedure_observation:
+    conversation_key: string
+    project_key: string
+    date_key: string
+    message_key: string
+    procedure_key: string
+    phase_number: bigint
+    phase_step_number: bigint
+    total_steps: bigint
+    is_terminal: boolean
+  dim_date:
+    date_key: string
+    year: bigint
+    month: bigint
+    day: bigint
+  dim_document:
+    document_key: string
+    project_key: string
+    document_id: string
+    filename: string
+  bridge_interaction_message:
+    interaction_id: string
+    message_key: string
+    ordinal: bigint
+  bridge_message_stream:
+    message_key: string
+    export_stream_key: string
+  bridge_message_document:
+    reference_key: string
+    message_key: string
+    document_key: string
+    reference_kind: string
+    record_id: string
+    page: string
+    section: string
+    match_type: string
+  bridge_message_tool:
+    tool_key: string
+    message_key: string
+    tool_name: string
+  bridge_message_image:
+    image_key: string
+    message_key: string
+  kpi_overview:
+    scope: string
+    project_key: string
+    date_key: string
+    cohort_conversations: bigint
+    active_conversations: bigint
+    message_count: bigint
+    user_message_count: bigint
+    assistant_message_count: bigint
+    observed_turns: bigint
+    validated_turns: bigint
+    unvalidated_turns: bigint
+    enrichment_coverage: double
+  kpi_response_experience:
+    scope: string
+    project_key: string
+    date_key: string
+    observed_turns: bigint
+    timed_turns: bigint
+    unknown_timing_turns: bigint
+    timing_coverage: double
+    median_response_seconds: double
+    p95_response_seconds: double
+    max_response_seconds: double
+    incomplete_turns: bigint
+    invalid_turns: bigint
+  kpi_signals:
+    scope: string
+    project_key: string
+    date_key: string
+    signal: string
+    true_count: bigint
+    false_count: bigint
+    assessed_count: bigint
+    unknown_validated_count: bigint
+    unvalidated_count: bigint
+    observed_turns: bigint
+    true_rate_among_assessed: double
+    assessment_coverage: double
+  kpi_user_needs:
+    scope: string
+    project_key: string
+    date_key: string
+    dimension: string
+    dimension_key: string
+    turn_count: bigint
+    validated_turns: bigint
+    observed_turns: bigint
+    share_of_validated: double
+    unknown_label: boolean
+  kpi_documentation:
+    scope: string
+    project_key: string
+    date_key: string
+    assistant_messages: bigint
+    known_reference_metadata: bigint
+    unknown_reference_metadata: bigint
+    messages_with_references: bigint
+    reference_rate_among_known: double
+    reference_metadata_coverage: double
+    messages_with_citations: bigint
+    messages_with_source_refs: bigint
+    messages_with_tools: bigint
+    messages_with_images: bigint
+    first_speech_available_count: bigint
+    median_first_speech_ms: double
+  kpi_document_usage:
+    scope: string
+    project_key: string
+    date_key: string
+    document_key: string
+    page: string
+    reference_kind: string
+    assistant_message_count: bigint
+  kpi_procedures:
+    scope: string
+    project_key: string
+    date_key: string
+    procedure_message_count: bigint
+    observed_procedures: bigint
+    unknown_procedure_id_count: bigint
+    repeated_step_observations: bigint
+    terminal_observations: bigint
+  kpi_pipeline:
+    scope: string
+    project_key: string
+    date_key: string
+    status: string
+    turn_count: bigint
+    observed_turns: bigint
+    share: double
+  kpi_source_quality:
+    receipt_count: bigint
+    rejected_receipt_count: bigint
+    accepted_observation_count: bigint
+    distinct_source_message_count: bigint
+    canonical_message_count: bigint
+    conflicted_message_count: bigint
+    conversation_count: bigint
+  dim_project:
+    project_key: string
+    label: string
+  dim_equipment:
+    equipment_key: string
+    label: string
+  dim_topic:
+    topic_key: string
+    label: string
+  dim_intent:
+    intent_key: string
+    label: string
+  dim_input_mode:
+    input_mode_key: string
+    label: string
+  dim_export_stream:
+    export_stream_key: string
+    label: string
+  fact_quality_evaluation:
+    assessment_key: string
+    interaction_id: string
+    rubric_revision: string
+    technical_evidence_key: string
+    score: double
