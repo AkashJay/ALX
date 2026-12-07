@@ -241,9 +241,13 @@ def work_claim(
     value = claim["payload"] if cloud else claim
     interaction = model_input(value["input"])
     failure_diagnostics = None
+    cleanup_result = None
     try:
         response = provider.generate(corrective_input(value, interaction))
-        errors = validate(response.candidate, interaction)
+        from equiprag_system2.pipelines.llm_enrichment.chat_cleanup import clean_and_validate
+
+        cleaned, errors, audit = clean_and_validate(response.candidate, interaction)
+        cleanup_result = {"cleaned_candidate": cleaned, "cleanup": audit, "errors": errors}
         status = (
             "VALIDATED"
             if not errors
@@ -258,8 +262,11 @@ def work_claim(
             "delay": min(60, 2 ** value["attempts"]) if errors else 0,
         }
         if cloud:
+            value.update(cleaned_candidate=cleaned, cleanup=audit)
             value["normalized_labels"] = (
-                normalize_labels(response.candidate, aliases) if not errors and aliases else None
+                normalize_labels(cleaned, aliases)
+                if not errors and aliases and cleaned is not None
+                else None
             )
             value.setdefault("candidate_attempts", []).append(
                 {
@@ -286,6 +293,9 @@ def work_claim(
         kwargs = {"error": error.category, "delay": min(60, 2 ** value["attempts"])}
     if not ledger.finish(claim, status, **kwargs):
         return "STALE_CLAIM"
+    if not cloud and cleanup_result is not None:
+        with ledger.state.db:
+            ledger.state.put("cleaned_candidate:" + claim["key"], cleanup_result)
     if not cloud and failure_diagnostics is not None:
         with ledger.state.db:
             ledger.state.put(

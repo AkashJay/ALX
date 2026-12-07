@@ -23,3 +23,10 @@ print(config.model_dump())
 execute(spark, root, config, "interactions")
 # COMMAND ----------
 execute(spark, root, config, "enrich", dbutils=dbutils)
+
+# COMMAND ----------
+# MAGIC %md
+# MAGIC Optional: revalidate stored candidates without LLM calls. For a cleanup-only
+# MAGIC upgrade, run configuration then this cell directly; no interactions/enrich rerun.
+# COMMAND ----------
+execute(spark, root, config, "revalidate")

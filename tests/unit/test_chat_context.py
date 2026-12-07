@@ -280,6 +280,26 @@ def test_cloud_interaction_and_mock_execution(monkeypatch):
     assert first["calls"] == 1 and first["outcomes"] == {"VALIDATED": 1}
     assert chat_manual.execute(None, root, cfg, "enrich")["calls"] == 1
     assert chat_manual.execute(None, root, cfg, "enrich")["calls"] == 0
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Revalidation must not construct a provider")
+
+    monkeypatch.setattr(chat_manual, "MockChatProvider", forbidden)
+    report = chat_manual.execute(None, root, cfg, "revalidate")
+    assert report["calls"] == 0 and report["unchanged"] == 2
+    key = next(k for k in Store.data if k[0] == "requests")
+    stored = Store.data[key]["payload"]
+    stored.pop("cleanup")
+    stored["candidate"]["evidence"].append(
+        {"claim": "resolution_confirmed", "message_id": "unused", "excerpt": "unused"}
+    )
+    stored["status"] = "RETRYABLE_FAILED"
+    stored["validation"] = ["EVIDENCE_FOR_NULL_CLAIM:resolution_confirmed"]
+    report = chat_manual.execute(None, root, cfg, "revalidate")
+    assert report["recovered"] == 1 and report["calls"] == 0
+    assert Store.data[key]["payload"]["candidate"]["evidence"][-1]["message_id"] == "unused"
+    assert chat_manual.execute(None, root, cfg, "revalidate")["updated"] == 0
+
     assert all(r["payload"].get("candidate_attempts") for r in Store(None, None).rows("requests"))
     monkeypatch.setattr(chat_manual, "source_snapshot", lambda *_: (silver(2), "changed"))
     import pytest
@@ -477,7 +497,12 @@ def test_retry_receives_correction_and_preserves_attempts(tmp_path):
     assert feedback["validation_errors"] == ["MISSING_CLAIM_EVIDENCE:topic"]
     assert json.loads(feedback["previous_candidate_json"])["topic"] == "unsupported"
     assert provider.inputs[0]["messages"] == provider.inputs[1]["messages"]
-    assert state.db.execute("SELECT count(*) FROM snapshots").fetchone()[0] == 2
+    assert (
+        state.db.execute(
+            "SELECT count(*) FROM snapshots WHERE name LIKE 'candidate_attempt:%'"
+        ).fetchone()[0]
+        == 2
+    )
     state.close()
 
 

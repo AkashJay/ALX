@@ -438,3 +438,29 @@ for truncation retry exhaustion, diagnostics persistence/privacy, refusal, unsup
 evidence caps/duplicates/null claims. No v5 cloud validation. M4 remains open; publish only
 on user instruction, clean-install/restart/verify, rebuild, run three calls and inspect before
 expanding. Structural validation still does not establish semantic correctness.
+
+## 2026-12-07 — Zero-call evidence cleanup and demo delivery priority
+User-reported v5 first pass: 37 validated, 40 retryable (32 validation, 6 length, 2 transient).
+Second pass: 17 additional validated => 54/77 validated, 23 retryable at attempt 2. Breakdown:
+15 clutter-only, 2 clutter plus missing follow-up evidence, 4 incomplete, 1 invalid schema,
+1 invalid equipment evidence. Recovery estimates are not actual revalidation results.
+
+Implemented chat_cleanup.py: bounded structurally checked intake, duplicate/null-claim
+removal only, unchanged interpretation fields, separate cleaned candidate and revision/hash
+plus cleanup counts. Raw candidate and attempts preserved. Existing semantic/source/role
+checks run on cleaned projection. New inference uses cleanup; existing v5 identities can
+be revalidated through execute(..., "revalidate") with calls=0 and no provider construction.
+Current episode/source/config guards, CAS, in-flight/superseded exclusion and revision/hash
+replay guard apply. API attempt counts remain unchanged. Existing serving view projects
+cleaned validated output. Thin notebook includes optional zero-call cell; no notebook logic.
+
+Tests: `.venv/bin/pytest -q` — 195 passed. Targeted Ruff and mypy passed after type fixes.
+Synthetic tests cover raw preservation, unchanged labels, malformed/unbounded evidence,
+unsupported claims still rejected, zero-call cloud recovery, no-op replay and preserved
+attempt/history. Live recovery not yet executed. No commit/push in this development step.
+
+DEMO PRIORITY: after one zero-call recovery/coverage validation, proceed to M5 Gold facts,
+dimensions and KPI views with partial enrichment. Then implement local dashboards/ app
+reading governed Databricks tables/views. Operational counts/latency retain all observations;
+interpretation KPIs expose validated/unknown coverage. Do not spend further rounds trying
+to force every LLM request to pass. Gold/dashboard are not implemented by this cleanup change.

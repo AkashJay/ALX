@@ -172,3 +172,16 @@ Persist allowlisted provider finish reason/token counts/request ID without respo
 Version actual-chat prompt/policy to v5; cap evidence, reject duplicates and evidence for
 null claims. No automatic token-budget growth or reset of old failed requests. New provenance
 supersedes previous requests; live validation starts with three calls after publication.
+
+## ADR-021 — Deterministic evidence projection and zero-call revalidation
+Approved 2026-12-07 to unblock demo Gold/dashboard. Keep generation provenance v5 stable:
+cleanup does not change model input, prompt, schema or semantic validation rules. Record a
+separate validation revision chat-evidence-cleanup-v1 and raw-candidate hash. Preserve raw
+candidate and all prior attempts; publish a separate cleaned_candidate only after validation.
+Only remove exact duplicate triples and evidence for explicitly null claims. Never change
+labels/booleans, fabricate evidence or remove unsupported populated claims. Validate raw
+structure with a bounded 256-entry intake, then enforce the existing 32-entry serving schema.
+Revalidate only current episode request keys with matching source/config; skip PROCESSING
+and SUPERSEDED, use compare-and-swap, preserve attempt budget. No provider construction or
+calls. Replay of same revision/raw hash is a no-op. Failures remain visible in coverage.
+Gold/dashboard proceed with partial enrichment; no 100% coverage gate for demo activity KPIs.

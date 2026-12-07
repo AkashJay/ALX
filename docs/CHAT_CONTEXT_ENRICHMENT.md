@@ -189,3 +189,35 @@ chat_requests payload. Partial generated content and refusal text are not retain
 Rebuild interactions after loading v5; old request history remains, current identities change.
 Start max_calls=3 and verify loaded schema evidence maxItems=32 and policy v5 after a clean
 package install/restart. Do not reset prior terminal rows manually. Live acceptance pending.
+
+## Evidence cleanup projection — no new inference (chat-evidence-cleanup-v1)
+Generation policy remains chat-evidence-v5. No prompt/model/schema/request-key change;
+DO NOT rebuild interactions or change token settings for this update. New separate
+validation revision records deterministic evidence cleanup, not a new generation version.
+Raw candidate and attempt history remain intact. cleaned_candidate removes only identical
+evidence triples and entries for explicitly null claims. It never changes interpretation
+fields or repairs a quote/ID. Raw structure is validated with a bounded 256-entry intake;
+cleaned output must pass the existing strict 32-entry schema, exact source, role and context
+checks. Invalid populated claims still fail. New inference also follows this same projection.
+The status view publishes cleaned_candidate when available, otherwise legacy validated raw
+candidate. Raw records remain restricted. Normalized labels derive from cleaned output.
+
+After publishing, clean-install and restart, verify chat_cleanup.REVISION equals
+chat-evidence-cleanup-v1. Restore the SAME v5 runtime configuration (including token budget)
+and run only `execute(spark, root, config, "revalidate")`. This stage requires writes but
+constructs no provider and needs no live authentication/content opt-in. It checks current
+Silver/episode/provenance first, visits only current episode request keys, skips in-flight
+and superseded rows, and uses compare-and-swap. Conflicts are reported for later replay.
+It preserves API attempt counts and provider error history. Raw hash plus cleanup revision
+makes repeated revalidation a no-op. Rows with no candidate (e.g. truncated provider output)
+cannot be recovered by cleanup. No fallback to older generations or older candidate attempts.
+
+Output: calls=0, examined/updated/recovered/still_invalid/unchanged/conflicts. `unchanged`
+includes no-candidate and already-processed rows, not necessarily validated rows. Check the
+current chat_enrichment_status distribution afterwards; no predicted recovery guarantee.
+Tests include synthetic fake-Delta recovery/replay and no-provider construction; actual
+Databricks CAS/view behavior remains a live gate.
+
+Demo next: publish Gold observations for every eligible observed turn, and enrich only from
+VALIDATED cleaned candidates. Failed enrichment must not erase conversation/message/latency
+metrics. Expose coverage and unknown outcomes. Do not block Gold/dashboard on 100% enrichment.

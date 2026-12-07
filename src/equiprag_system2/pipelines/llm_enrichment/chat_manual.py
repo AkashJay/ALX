@@ -13,6 +13,7 @@ from equiprag_system2.common.config_loader import Strict, merge, quote_identifie
 from equiprag_system2.common.delta import DeltaStore
 from equiprag_system2.common.state import digest
 from equiprag_system2.pipelines.interaction_processing.chat_context import build_chat_interactions
+from equiprag_system2.pipelines.llm_enrichment.chat_cleanup import revalidate_payload
 from equiprag_system2.pipelines.llm_enrichment.chat_context import (
     Candidate,
     MockChatProvider,
@@ -160,7 +161,8 @@ def install_views(spark, store, cfg):
         "cast(get_json_object(r.payload,'$.attempts') as int) AS attempts,"
         "get_json_object(r.payload,'$.validation') AS validation_reasons,"
         "CASE WHEN get_json_object(r.payload,'$.status')='VALIDATED' THEN "
-        "get_json_object(r.payload,'$.candidate') END AS validated_candidate_json, "
+        "coalesce(get_json_object(r.payload,'$.cleaned_candidate'), "
+        "get_json_object(r.payload,'$.candidate')) END AS validated_candidate_json, "
         "CASE WHEN get_json_object(r.payload,'$.status')='VALIDATED' THEN "
         "get_json_object(r.payload,'$.normalized_labels') END AS normalized_labels_json "
         f"FROM {prefix}.chat_interaction_observations i LEFT JOIN {store.name('requests')} r ON i.request_key=r.key"
@@ -172,7 +174,7 @@ def execute(
 ):
     if not cfg.allow_writes:
         raise ValueError("WRITES_DISABLED")
-    if stage not in ("interactions", "enrich"):
+    if stage not in ("interactions", "enrich", "revalidate"):
         raise ValueError("UNKNOWN_STAGE")
     silver, silver_hash = source_snapshot(spark, cfg)
     prov, prompt = provenance(root, cfg)
@@ -199,6 +201,42 @@ def execute(
     episode = store.get("episodes", "current")
     if not episode or episode["silver_hash"] != silver_hash or episode["provenance"] != prov:
         raise ValueError("REBUILD_INTERACTIONS_FOR_CURRENT_SOURCE_AND_CONFIG")
+    if stage == "revalidate":
+        keys = {r["request_key"] for r in episode["observations"] if r.get("request_key")}
+        revalidation_counts = {
+            "examined": 0,
+            "updated": 0,
+            "recovered": 0,
+            "still_invalid": 0,
+            "unchanged": 0,
+            "conflicts": 0,
+        }
+        for row in store.rows("requests", scopes=["chat-current"]):
+            if row["key"] not in keys:
+                continue
+            revalidation_counts["examined"] += 1
+            value = row["payload"]
+            if value["provenance"] != prov:
+                raise ValueError("REVALIDATION_PROVENANCE_MISMATCH")
+            updated = revalidate_payload(value, load_aliases(root))
+            if updated is None:
+                revalidation_counts["unchanged"] += 1
+                continue
+            if not store.compare_swap("requests", row["key"], row["token"], updated):
+                revalidation_counts["conflicts"] += 1
+                continue
+            revalidation_counts["updated"] += 1
+            if updated["status"] == "VALIDATED" and value["status"] != "VALIDATED":
+                revalidation_counts["recovered"] += 1
+            elif updated["status"] != "VALIDATED":
+                revalidation_counts["still_invalid"] += 1
+        install_views(spark, store, cfg)
+        return {
+            "stage": stage,
+            "status": "SUCCEEDED" if not revalidation_counts["conflicts"] else "CONFLICT",
+            "calls": 0,
+            **revalidation_counts,
+        }
     if cfg.provider != "mock" and not cfg.allow_live_content:
         raise ValueError("LIVE_CONTENT_NOT_ENABLED")
     if provider is None:
